@@ -711,6 +711,7 @@ function init() {
 
 init();
 </script>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet">
 <!-- ═════════ LOT / ลัง (ระบบติดตาม Lot สำหรับ GDP) ═════════ -->
 <style>
 #lotApp{display:none;position:fixed;inset:52px 0 0 0;background:var(--bg);overflow:auto;z-index:50}
@@ -744,14 +745,32 @@ init();
 #ltModal input,#ltModal select{font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;width:100%;margin-top:4px}
 #ltPrint{display:none}
 @media print{body>*:not(#ltPrint){display:none!important}#ltPrint{display:block}}
-#ltPrint .lbl{width:100mm;height:150mm;padding:6mm;page-break-after:always;display:flex;flex-direction:column;gap:2mm;font-family:Sarabun,Tahoma,sans-serif;color:#000;overflow:hidden}
-#ltPrint .lbl .h{border-bottom:1.5mm solid #000;font-weight:700;font-size:14pt;display:flex;justify-content:space-between}
-#ltPrint .lbl .pn{font-size:18pt;font-weight:700;line-height:1.15}
-#ltPrint .lbl .big{font-size:24pt;font-weight:700;line-height:1.1}
-#ltPrint .lbl .kv{font-size:13pt}#ltPrint .lbl .kv b{font-size:16pt}
-#ltPrint .lbl svg{width:100%;height:28mm}
-#ltPrint .lbl .st{border:1mm solid #000;padding:2mm;font-size:12pt;font-weight:700}
-#ltPrint .lbl .no{background:#000;color:#fff;text-align:center;font-weight:700;font-size:17pt;padding:2.5mm;line-height:1.2}
+
+#ltPrint .lbl{width:100mm;height:150mm;padding:5mm 5.5mm;page-break-after:always;display:flex;flex-direction:column;font-family:Sarabun,Tahoma,sans-serif;color:#000;overflow:hidden;box-sizing:border-box}
+#ltPrint .lbl .top{display:flex;justify-content:space-between;align-items:center;border-bottom:0.6mm solid #000;padding-bottom:1.5mm}
+#ltPrint .lbl .brand{font-size:10pt;font-weight:700;letter-spacing:.3pt}
+#ltPrint .lbl .cid{font-size:18pt;font-weight:800;border:0.6mm solid #000;border-radius:1.5mm;padding:0 2.5mm;line-height:1.3}
+#ltPrint .lbl .pn{font-size:17pt;font-weight:800;line-height:1.18;margin-top:2.5mm;max-height:31mm;overflow:hidden}
+#ltPrint .lbl .sku{font-size:9pt;color:#333;margin-top:1mm}
+#ltPrint .lbl .box{border:0.6mm solid #000;border-radius:2mm;margin-top:2.5mm;display:grid;grid-template-columns:25mm 1fr}
+#ltPrint .lbl .box div{padding:1.2mm 2.5mm;border-bottom:0.3mm solid #000;display:flex;align-items:center}
+#ltPrint .lbl .box div:nth-last-child(-n+2){border-bottom:0}
+#ltPrint .lbl .box .k{font-size:11pt;font-weight:700;flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.1;border-right:0.3mm solid #000;background:#000;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#ltPrint .lbl .box .k small{font-size:8.5pt;font-weight:600}
+#ltPrint .lbl .box .v{font-size:21pt;font-weight:800;line-height:1.1;word-break:break-all}
+#ltPrint .lbl .box .v small{font-size:10pt;font-weight:600;margin-left:2mm}
+#ltPrint .lbl .box .s{font-size:12pt;font-weight:600}
+#ltPrint .lbl .bc{margin-top:2mm;flex:1;min-height:0;display:flex}
+#ltPrint .lbl .bc svg{width:100%;height:100%}
+#ltPrint .lbl .st{margin-top:2mm;display:flex;gap:5mm;font-size:13pt;font-weight:700;align-items:center}
+#ltPrint .lbl .dt{margin-top:1.5mm;display:flex;align-items:flex-end;gap:1.5mm;font-size:12pt;font-weight:700}
+#ltPrint .lbl .dt u{display:inline-block;border-bottom:0.5mm solid #000;height:8mm;text-decoration:none}
+#ltPrint .lbl .st span{display:inline-flex;align-items:center;gap:1.5mm}
+#ltPrint .lbl .st i{display:inline-block;width:5mm;height:5mm;border:0.6mm solid #000}
+#ltPrint .lbl .no{margin-top:2mm;background:#000;color:#fff;text-align:center;padding:2mm;border-radius:1.5mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#ltPrint .lbl .no b{display:block;font-size:24pt;line-height:1.05;letter-spacing:2pt}
+#ltPrint .lbl .no span{font-size:10pt}
+
 #ltPrint .doc{font-family:Sarabun,Tahoma,sans-serif;font-size:10pt;color:#000}
 #ltPrint .doc table{width:100%;border-collapse:collapse}#ltPrint .doc th,#ltPrint .doc td{border:0.5pt solid #555;padding:2pt 4pt;text-align:left}#ltPrint .doc th{background:#eee}
 </style>
@@ -950,9 +969,20 @@ $('ltRcPrint').onclick=function(){if(!rcRows.length)return alert1('ค้นห�
 $('ltSetup').onclick=async function(){try{var j=await api('/api/lot/setup',{});alert1(j.created.length?'สร้างแท็บ: '+j.created.join(', '):'มีแท็บครบแล้ว');load()}catch(e){alert1(e.message)}};
 
 // ── ป้ายลัง 4x6 ───────────────────────────
+function ceDate(iso){if(!iso)return'-';var p=String(iso).slice(0,10).split('-');return p.length<3?iso:p[2]+'/'+p[1]+'/'+p[0]}
 function printLabels(ids){var cs=ids.map(function(id){return ST.cartons.find(function(c){return c.id===id})}).filter(Boolean);
- $('ltPrint').innerHTML='<style>@page{size:100mm 150mm;margin:0}</style>'+cs.map(function(c){return'<div class="lbl"><div class="h"><span>KN Vet Supply · ป้ายลัง</span><span>'+c.id+'</span></div><div class="pn">'+esc(c.name)+'</div><div class="kv">Lot<br><span class="big">'+esc(c.lot)+'</span></div><div class="kv">EXP <b>'+th(c.exp)+'</b> &nbsp; MFG '+th(c.mfg)+'</div><div class="kv">จำนวน <b>'+c.qty0+'</b> ชิ้น · รับเข้า '+th(c.recv)+'<br>LPI '+esc(c.lpi||'-')+'</div><svg id="ltb'+c.id+'"></svg><div class="st">☐ ปิด &nbsp;&nbsp; ☐ เปิดขาย วันที่ ......../......../........</div><div class="no">ห้ามเปิด<br><span style="font-size:11pt">จนกว่าลังเปิดจะหมด และกด "เปิดลัง" ในระบบ</span></div></div>'}).join('');
- try{cs.forEach(function(c){JsBarcode('#ltb'+c.id,c.id,{format:'CODE128',width:3,height:80,fontSize:22,margin:0})})}catch(e){}setTimeout(function(){window.print()},300)}
+ $('ltPrint').innerHTML='<style>@page{size:100mm 150mm;margin:0}</style>'+cs.map(function(c){var p=ST.products.find(function(x){return x.barcode===c.barcode})||{};var u=p.unit||'';
+  return'<div class="lbl"><div class="top"><span class="brand">KN VET SUPPLY · ป้ายลัง</span><span class="cid">'+esc(c.id)+'</span></div>'
+  +'<div class="pn">'+esc(c.name)+'</div><div class="sku">'+esc(p.sku||c.barcode)+'</div>'
+  +'<div class="box"><div class="k">LOT</div><div class="v">'+esc(c.lot)+'</div>'
+  +'<div class="k">MFG<small>วันผลิต</small></div><div class="v">'+ceDate(c.mfg)+'</div>'
+  +'<div class="k">EXP<small>วันหมดอายุ</small></div><div class="v">'+ceDate(c.exp)+'</div>'
+  +'<div class="k">จำนวน</div><div class="s">'+esc(c.qty0)+' '+esc(u)+' &nbsp;·&nbsp; รับเข้า '+ceDate(c.recv)+'</div></div>'
+  +'<div class="bc"><svg id="ltb'+c.id+'"></svg></div>'
+  +'<div class="st"><span><i></i>ปิด</span><span><i></i>เปิดขาย</span></div>'
+  +'<div class="dt">วันที่เปิดขาย<u style="width:11mm"></u>/<u style="width:11mm"></u>/<u style="width:18mm"></u></div>'
+  +'<div class="no"><b>ห้ามเปิด</b><span>จนกว่าลังที่เปิดอยู่จะหมด และกด "เปิดลัง" ในระบบ</span></div></div>'}).join('');
+ try{cs.forEach(function(c){JsBarcode('#ltb'+c.id,c.id,{format:'CODE128',width:3,height:150,fontSize:0,displayValue:false,margin:0});$('ltb'+c.id).setAttribute('preserveAspectRatio','none')})}catch(e){}setTimeout(function(){window.print()},300)}
 })();
 </script>
 <!-- ═════════ จบ LOT ═════════ -->
