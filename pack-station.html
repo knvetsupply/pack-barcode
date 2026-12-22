@@ -1253,7 +1253,7 @@ function lotSealed(sku) {
     .sort(function(a,b){ return String(a.exp||'9').localeCompare(String(b.exp||'9')); });
 }
 function lotAlloc(item) {
-  var need = (scanned[item.sku]||0) * (item.piecesPerUnit||1), out = [], list = lotOpen(item.sku);
+  var need = (scanned[item.sku]||0), out = [], list = lotOpen(item.sku);
   for (var i = 0; i < list.length && need > 0; i++) {
     var take = Math.min(need, Math.max(0, list[i].bal));
     if (i === list.length - 1 && lotForce[item.sku]) take = need;
@@ -1332,7 +1332,7 @@ async function lotSale(inv) {
   if (!lotOn() || !inv) return;
   var lines = [];
   inv.items.forEach(function(it) {
-    var pcs = (scanned[it.sku]||0) * (it.piecesPerUnit||1);
+    var pcs = (scanned[it.sku]||0);
     if (!pcs) return;
     if (lotReady && lotTracked(it.sku)) {
       var a = lotAlloc(it);
