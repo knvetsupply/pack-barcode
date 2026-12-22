@@ -338,6 +338,7 @@
     <div class="hd-emp" onclick="changeEmployee()" title="คลิกเพื่อเปลี่ยน">
       👤 <span id="empName">—</span>
     </div>
+    <button class="btn-sm" style="background:#68d391;color:#1a202c;border-color:#68d391;font-weight:700" onclick="openLotApp()">🏷 Lot / ลัง</button>
     <button class="btn-sm" onclick="showSettings()">⚙ ตั้งค่า</button>
     <button class="btn-sm danger" onclick="logoutEmployee()">🔒 ออก</button>
   </div>
@@ -710,5 +711,234 @@ function init() {
 
 init();
 </script>
+<!-- ═════════ LOT / ลัง (ระบบติดตาม Lot สำหรับ GDP) ═════════ -->
+<style>
+#lotApp{display:none;position:fixed;inset:52px 0 0 0;background:var(--bg);overflow:auto;z-index:50}
+#lotApp.show{display:block}
+#lotApp .lt-nav{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:2}
+#lotApp .lt-nav button{border:1px solid var(--border);background:#fff;border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+#lotApp .lt-nav button.on{background:#1a202c;color:#fff;border-color:#1a202c}
+#lotApp .lt-main{max-width:1200px;margin:0 auto;padding:16px}
+#lotApp .lt-sec{display:none}#lotApp .lt-sec.on{display:block}
+#lotApp .card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+#lotApp h2{font-size:18px;margin-bottom:8px}#lotApp h3{font-size:15px;margin:4px 0 8px}
+#lotApp label{display:block;font-size:13px;color:var(--text2);margin-bottom:2px}
+#lotApp input,#lotApp select{font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;width:100%;background:#fff}
+#lotApp .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+#lotApp .row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:10px}
+#lotApp .b{font:inherit;font-size:14px;border:1px solid #1a202c;background:#fff;color:#1a202c;border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}
+#lotApp .b.p{background:#1a202c;color:#fff}#lotApp .b.g{background:var(--green);border-color:var(--green);color:#fff}#lotApp .b.r{border-color:var(--red);color:var(--red)}
+#lotApp .b:disabled{opacity:.5;cursor:wait}
+#lotApp table{width:100%;border-collapse:collapse;font-size:13px}#lotApp th,#lotApp td{border-bottom:1px solid var(--border);padding:6px 7px;text-align:left;vertical-align:top}#lotApp th{background:#f1f3f7}
+#lotApp td input,#lotApp td select{font-size:13px;padding:5px 6px}
+#lotApp .scroll{overflow-x:auto}
+#lotApp .tag{display:inline-block;border-radius:6px;padding:0 7px;font-size:12px;font-weight:600}
+#lotApp .t1{background:var(--green-bg);color:var(--green)}#lotApp .t2{background:#edf2f7;color:#2d3748}#lotApp .t3{background:#fffaf0;color:#c05621}#lotApp .t4{background:#eee;color:#888}#lotApp .t5{background:var(--red-bg);color:var(--red)}
+#lotApp .msg{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
+#lotApp .m-ok{background:var(--green-bg);color:var(--green)}#lotApp .m-w{background:#fffaf0;color:#c05621}#lotApp .m-b{background:var(--red-bg);color:var(--red)}#lotApp .m-i{background:var(--blue-bg);color:var(--blue)}
+#lotApp .hint{font-size:12px;color:var(--text2)}
+#lotApp .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+#lotApp .kpi div{background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--text2)}#lotApp .kpi b{display:block;font-size:22px;color:var(--text1)}
+#ltModal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9998;align-items:center;justify-content:center;padding:16px}
+#ltModal .box{background:#fff;border-radius:12px;max-width:520px;width:100%;padding:18px;font-size:14px}
+#ltModal input,#ltModal select{font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;width:100%;margin-top:4px}
+#ltPrint{display:none}
+@media print{body>*:not(#ltPrint){display:none!important}#ltPrint{display:block}}
+#ltPrint .lbl{width:100mm;height:150mm;padding:6mm;page-break-after:always;display:flex;flex-direction:column;gap:2mm;font-family:Sarabun,Tahoma,sans-serif;color:#000;overflow:hidden}
+#ltPrint .lbl .h{border-bottom:1.5mm solid #000;font-weight:700;font-size:14pt;display:flex;justify-content:space-between}
+#ltPrint .lbl .pn{font-size:18pt;font-weight:700;line-height:1.15}
+#ltPrint .lbl .big{font-size:24pt;font-weight:700;line-height:1.1}
+#ltPrint .lbl .kv{font-size:13pt}#ltPrint .lbl .kv b{font-size:16pt}
+#ltPrint .lbl svg{width:100%;height:28mm}
+#ltPrint .lbl .st{border:1mm solid #000;padding:2mm;font-size:12pt;font-weight:700}
+#ltPrint .lbl .no{background:#000;color:#fff;text-align:center;font-weight:700;font-size:17pt;padding:2.5mm;line-height:1.2}
+#ltPrint .doc{font-family:Sarabun,Tahoma,sans-serif;font-size:10pt;color:#000}
+#ltPrint .doc table{width:100%;border-collapse:collapse}#ltPrint .doc th,#ltPrint .doc td{border:0.5pt solid #555;padding:2pt 4pt;text-align:left}#ltPrint .doc th{background:#eee}
+</style>
+
+<div id="lotApp">
+ <div class="lt-nav" id="ltNav"></div>
+ <div class="lt-main">
+  <div class="kpi" id="ltKpi"></div>
+
+  <section class="lt-sec" id="lt-prep"><div class="card"><h2>เตรียมรับเข้า (จากไฟล์ LPI)</h2>
+   <p class="hint">แนบไฟล์ PDF ของ LPI → ระบบอ่านข้อมูลให้ → ตรวจ/เลือกสินค้า ใส่จำนวนลังและชิ้นต่อลัง → สร้างรายการรอรับ</p>
+   <div class="row"><div style="flex:1"><label for="ltPdf">ไฟล์ LPI (PDF)</label><input type="file" id="ltPdf" accept="application/pdf"></div>
+   <div><label for="ltType">ประเภท</label><select id="ltType"><option value="new">รับเข้าใหม่</option><option value="opening">ยอดยกมา (นับสต็อกตั้งต้น)</option></select></div></div>
+   <div id="ltPdfMsg"></div>
+   <div class="grid" style="margin-top:10px"><div><label for="ltLpi">เลข LPI</label><input id="ltLpi"></div><div><label for="ltInv">Invoice</label><input id="ltInv"></div></div>
+   <div class="scroll" style="margin-top:10px"><table><thead><tr><th>#</th><th>ชื่อใน LPI</th><th style="min-width:190px">สินค้าในระบบ</th><th>Lot</th><th>MFG</th><th>EXP</th><th>จำนวนใน LPI</th><th style="width:80px">จำนวนลัง</th><th style="width:90px">ชิ้น/ลัง</th><th></th></tr></thead><tbody id="ltItems"></tbody></table></div>
+   <div class="row"><button class="b" id="ltAddRow">+ เพิ่มแถว (กรอกเอง)</button><button class="b p" id="ltPrepSave">สร้างรายการ</button></div>
+   <div id="ltPrepMsg"></div></div>
+   <div class="card"><h3>รายการรอรับ</h3><div class="scroll"><table><thead><tr><th>ลัง</th><th>สินค้า</th><th>Lot</th><th>EXP</th><th>ชิ้น</th><th>LPI</th><th></th></tr></thead><tbody id="ltWait"></tbody></table></div></div>
+  </section>
+
+  <section class="lt-sec" id="lt-recv"><div class="card"><h2>ตรวจรับ</h2>
+   <p class="hint">วางของที่โซนรับสินค้า · เทียบชื่อ Lot EXP บนฉลากลังจริงกับหน้าจอ · ถ่ายรูปฉลากเก็บไว้ · Lot เป็น N/A ต้องกรอก Lot จากฉลากลัง · ติ๊กลังที่ตรวจแล้ว</p>
+   <div class="scroll"><table><thead><tr><th><input type="checkbox" id="ltChkAll" style="width:auto"></th><th>ลัง</th><th>สินค้า</th><th style="min-width:130px">Lot</th><th>MFG</th><th>EXP</th><th>ชิ้น</th><th>LPI</th></tr></thead><tbody id="ltRecvList"></tbody></table></div>
+   <div class="row"><div style="flex:1"><label for="ltRecvNote">หมายเหตุ</label><input id="ltRecvNote" placeholder="เช่น อุณหภูมิ logger ปกติ / ลังเปียก 1 ลัง"></div>
+   <button class="b g" id="ltRecvOk">ตรงกับลัง → รับเข้า</button><button class="b r" id="ltRecvNg">ไม่ผ่าน → กักกัน</button></div>
+   <div id="ltRecvMsg"></div></div></section>
+
+  <section class="lt-sec" id="lt-stock"><div class="card"><h2>ลัง / Lot</h2>
+   <div class="row" style="margin-top:0"><div style="flex:1"><label for="ltQ">ค้นหาสินค้า / Lot / รหัสลัง</label><input id="ltQ"></div><label style="display:flex;gap:6px;align-items:center;margin:0 0 10px"><input type="checkbox" id="ltShowOut" style="width:auto"> แสดงลังที่หมดแล้ว</label></div>
+   <div id="ltStockList"></div></div></section>
+
+  <section class="lt-sec" id="lt-fm"><div class="card"><h2>FM-06 บันทึกการจำหน่าย</h2>
+   <div class="row" style="margin-top:0"><div><label for="ltFmMonth">เดือน</label><input type="month" id="ltFmMonth"></div><div style="flex:1"><label for="ltFmQ">ค้นหา</label><input id="ltFmQ"></div><button class="b" id="ltFmPrint">พิมพ์ FM-06</button><button class="b" id="ltFmCsv">CSV</button></div>
+   <div class="scroll" style="margin-top:10px"><table><thead><tr><th>วันที่</th><th>บิล</th><th>ลูกค้า</th><th>ติดต่อ</th><th>สินค้า</th><th>Lot</th><th>EXP</th><th>ชิ้น</th><th>ลัง</th><th>ผู้แพ็ค</th></tr></thead><tbody id="ltFmList"></tbody></table></div></div>
+   <div class="card"><h2>FM-03 บันทึกการรับเข้า</h2><div class="row" style="margin-top:0"><button class="b" id="ltF3Print">พิมพ์ FM-03 เดือนที่เลือก</button></div>
+   <div class="scroll" style="margin-top:10px"><table><thead><tr><th>วันที่รับ</th><th>LPI</th><th>Invoice</th><th>สินค้า</th><th>Lot</th><th>EXP</th><th>ลัง</th><th>ชิ้น</th><th>ผล</th><th>ผู้รับ</th><th>ไฟล์</th></tr></thead><tbody id="ltF3List"></tbody></table></div></div></section>
+
+  <section class="lt-sec" id="lt-recall"><div class="card"><h2>เรียกคืน: ค้นหาลูกค้าจาก Lot</h2>
+   <div class="row" style="margin-top:0"><div style="flex:1"><label for="ltRcLot">เลข Lot</label><input id="ltRcLot"></div><button class="b p" id="ltRcGo">ค้นหา</button><button class="b" id="ltRcPrint">พิมพ์รายชื่อ</button></div><div id="ltRcOut"></div></div></section>
+
+  <section class="lt-sec" id="lt-alert"><div class="card"><h2>แจ้งเตือน</h2><div class="scroll"><table><thead><tr><th>เวลา</th><th>ผู้ใช้</th><th>รายละเอียด</th></tr></thead><tbody id="ltAlertList"></tbody></table></div></div>
+   <div class="card"><h2>สมุดเคลื่อนไหว (แก้ย้อนหลังไม่ได้)</h2><div class="scroll"><table><thead><tr><th>เวลา</th><th>ประเภท</th><th>ลัง</th><th>Lot</th><th>ชิ้น</th><th>เหตุผล/อ้างอิง</th><th>ผู้ทำ</th></tr></thead><tbody id="ltLedList"></tbody></table></div>
+   <div class="row"><button class="b" id="ltSetup">ตั้งค่าแท็บในชีต (ครั้งแรก)</button></div></div></section>
+ </div>
+</div>
+<div id="ltModal"><div class="box"><h3 id="ltMT" style="margin-bottom:8px"></h3><div id="ltMB"></div><div class="row" id="ltMF" style="justify-content:flex-end"></div></div></div>
+<div id="ltPrint"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var th=function(iso){if(!iso)return'-';var p=String(iso).slice(0,10).split('-');return p.length<3?iso:p[2]+'/'+p[1]+'/'+(+p[0]+543)};
+var W=function(){return (cfg.workerUrl||'').replace(/\/$/,'')};
+var who=function(){return currentEmployee||'-'};
+var ST={cartons:[],products:[],map:{},today:''},TABS={},items=[],fileUrl='',tab='stock';
+async function api(path,body){var r=await fetch(W()+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});var j={};try{j=await r.json()}catch(e){}if(!r.ok&&!j.fefo)throw new Error(j.error||('HTTP '+r.status));return j}
+var mid=0;function modal(t,html,btns){var my=++mid;$('ltMT').textContent=t;$('ltMB').innerHTML=html;var f=$('ltMF');f.innerHTML='';btns.forEach(function(b){var x=document.createElement('button');x.className='b '+(b.c||'');x.textContent=b.l;x.onclick=async function(){if(b.f){x.disabled=true;var r;try{r=await b.f()}catch(e){alert1(e.message);return}x.disabled=false;if(r===false)return}if(my===mid)$('ltModal').style.display='none'};f.appendChild(x)});$('ltModal').style.display='flex'}
+function alert1(m){modal('แจ้งเตือน','<p>'+esc(m)+'</p>',[{l:'ตกลง',c:'p'}])}
+var tagOf=function(s){var k={'เปิด':'t1','ปิด':'t2','รอรับ':'t3','หมด':'t4','กักกัน':'t5','ยกเลิก':'t4'}[s]||'t2';return'<span class="tag '+k+'">'+esc(s)+'</span>'};
+var pname=function(bc){var p=ST.products.find(function(x){return x.barcode===bc});return p?p.name:bc};
+var days=function(iso){return Math.round((new Date(iso)-new Date(ST.today||Date.now()))/864e5)};
+
+var NAV=[['prep','เตรียมรับเข้า'],['recv','ตรวจรับ'],['stock','ลัง / Lot'],['fm','FM-06 / FM-03'],['recall','เรียกคืน'],['alert','แจ้งเตือน / สมุด']];
+$('ltNav').innerHTML='<button id="ltBack">← กลับหน้าสต็อก</button>'+NAV.map(function(n){return'<button data-t="'+n[0]+'">'+n[1]+'</button>'}).join('')+'<button id="ltRefresh" style="margin-left:auto">↻ โหลดใหม่</button>';
+$('ltNav').onclick=function(e){if(e.target.id==='ltBack')return $('lotApp').classList.remove('show');if(e.target.id==='ltRefresh')return load();if(e.target.dataset.t)show(e.target.dataset.t)};
+function show(t){tab=t;document.querySelectorAll('#lotApp .lt-sec').forEach(function(s){s.classList.toggle('on',s.id==='lt-'+t)});document.querySelectorAll('#ltNav button[data-t]').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});if(t==='fm'||t==='recall'||t==='alert')loadTabs();render()}
+window.openLotApp=function(){if(!W())return alert('ตั้งค่า Worker URL ก่อน');$('lotApp').classList.add('show');show(tab);load()};
+
+async function load(){try{var j=await api('/api/lot/state');ST=j;render()}catch(e){$('ltKpi').innerHTML='<div class="msg m-b" style="grid-column:1/-1">โหลดข้อมูลไม่ได้: '+esc(e.message)+' — ถ้าเพิ่งเริ่มใช้ ไปที่ แจ้งเตือน/สมุด แล้วกด "ตั้งค่าแท็บในชีต"</div>'}}
+async function loadTabs(){try{var r=await Promise.all(['FM-06','FM-03','Lot_แจ้งเตือน','Lot_เคลื่อนไหว'].map(function(n){return api('/api/lot/tab?name='+encodeURIComponent(n))}));TABS={fm06:r[0].rows,fm03:r[1].rows,alerts:r[2].rows,led:r[3].rows};render()}catch(e){}}
+
+function render(){
+ var C=ST.cartons||[],live=C.filter(function(c){return c.status==='เปิด'||c.status==='ปิด'});
+ var near=live.filter(function(c){return c.exp&&days(c.exp)<=180});
+ var noOpen=[...new Set(live.map(function(c){return c.barcode}))].filter(function(b){return!C.some(function(c){return c.barcode===b&&c.status==='เปิด'})});
+ $('ltKpi').innerHTML='<div>ลังพร้อมขาย<b>'+live.length+'</b></div><div>รอตรวจรับ<b>'+C.filter(function(c){return c.status==='รอรับ'}).length+'</b></div><div>ใกล้หมดอายุ ≤ 6 เดือน<b style="color:'+(near.length?'var(--red)':'inherit')+'">'+near.length+' ลัง</b></div><div>สินค้าที่ยังไม่มีลังเปิด<b>'+noOpen.length+'</b></div>';
+ var opts='<option value="">— เลือกสินค้า —</option>'+ST.products.map(function(p){return'<option value="'+esc(p.barcode)+'">'+esc(p.name)+'</option>'}).join('');
+ if(tab==='prep'){
+  $('ltItems').innerHTML=items.map(function(it,i){var chk=it.qty&&it.cartons&&it.per&&(+it.cartons*+it.per!==+it.qty);return'<tr><td>'+(i+1)+'</td><td>'+esc(it.src||'-')+'<div class="hint">'+esc(it.reg||'')+'</div></td><td><select data-i="'+i+'" data-k="barcode">'+opts.replace('value="'+esc(it.barcode)+'"','value="'+esc(it.barcode)+'" selected')+'</select></td><td><input data-i="'+i+'" data-k="lot" value="'+esc(it.lot)+'"></td><td><input type="date" data-i="'+i+'" data-k="mfg" value="'+esc(it.mfg)+'"></td><td><input type="date" data-i="'+i+'" data-k="exp" value="'+esc(it.exp)+'"></td><td>'+esc(it.qty?it.qty+' '+(it.unit||''):'-')+'</td><td><input type="number" min="1" data-i="'+i+'" data-k="cartons" value="'+esc(it.cartons)+'"></td><td><input type="number" min="1" data-i="'+i+'" data-k="per" value="'+esc(it.per)+'">'+(chk?'<div class="hint" style="color:var(--red)">รวม '+(+it.cartons*+it.per)+' ≠ LPI</div>':'')+'</td><td><button class="b r" data-del="'+i+'">ลบ</button></td></tr>'}).join('')||'<tr><td colspan="10" class="hint">แนบไฟล์ LPI หรือกด "เพิ่มแถว"</td></tr>';
+  var w=C.filter(function(c){return c.status==='รอรับ'});
+  $('ltWait').innerHTML=w.map(function(c){return'<tr><td>'+c.id+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.lot)+'</td><td>'+th(c.exp)+'</td><td>'+c.qty0+'</td><td>'+esc(c.lpi)+'</td><td><button class="b r" data-cancel="'+c.id+'">ยกเลิก</button></td></tr>'}).join('')||'<tr><td colspan="7" class="hint">ไม่มี</td></tr>';
+ }
+ if(tab==='recv'){
+  var rw=C.filter(function(c){return c.status==='รอรับ'});
+  $('ltRecvList').innerHTML=rw.map(function(c){var na=/^n\/?a$/i.test(c.lot);return'<tr><td><input type="checkbox" class="ltChk" value="'+c.id+'" style="width:auto"></td><td>'+c.id+'</td><td>'+esc(c.name)+'</td><td>'+(na?'<input class="ltLotIn" data-id="'+c.id+'" placeholder="กรอก Lot จากฉลากลัง" style="border-color:var(--red)">':'<b>'+esc(c.lot)+'</b>')+'</td><td>'+th(c.mfg)+'</td><td><b>'+th(c.exp)+'</b></td><td>'+c.qty0+'</td><td>'+esc(c.lpi)+'</td></tr>'}).join('')||'<tr><td colspan="8" class="hint">ไม่มีของรอตรวจรับ</td></tr>';
+ }
+ if(tab==='stock'){
+  var q=($('ltQ').value||'').trim().toLowerCase(),so=$('ltShowOut').checked;
+  var prods=[...new Set(C.filter(function(c){return c.status!=='รอรับ'&&c.status!=='ยกเลิก'}).map(function(c){return c.barcode}))];
+  var ord={'เปิด':0,'ปิด':1,'กักกัน':2,'หมด':3};
+  $('ltStockList').innerHTML=prods.map(function(bc){var cs=C.filter(function(c){return c.barcode===bc&&(ord[c.status]!==undefined)&&(so||c.status!=='หมด')&&(!q||[c.name,c.lot,c.id].join(' ').toLowerCase().indexOf(q)>=0)}).sort(function(a,b){return ord[a.status]-ord[b.status]||String(a.exp).localeCompare(String(b.exp))});if(!cs.length)return'';
+   var tot=cs.filter(function(c){return c.status==='เปิด'||c.status==='ปิด'}).reduce(function(s,c){return s+c.bal},0),op=cs.filter(function(c){return c.status==='เปิด'});
+   return'<div class="card" style="background:#fafbfd"><h3>'+esc(cs[0].name)+' <span class="hint">พร้อมขาย '+tot+' ชิ้น</span></h3>'+(op.length?'':'<div class="msg m-w">ยังไม่มีลังเปิด — เปิดลังที่ EXP ใกล้สุด</div>')+(op.length>1?'<div class="msg m-w">มีลังเปิด '+op.length+' ลัง (ปกติจะปิดเองหลังบิลถัดไป)</div>':'')+'<div class="scroll"><table><thead><tr><th>ลัง</th><th>สถานะ</th><th>Lot</th><th>EXP</th><th>คงเหลือ</th><th></th></tr></thead><tbody>'+cs.map(function(c){var d=c.exp?days(c.exp):9999;return'<tr><td>'+c.id+'</td><td>'+tagOf(c.status)+'</td><td>'+esc(c.lot)+'</td><td'+(d<=180?' style="color:var(--red);font-weight:600"':'')+'>'+th(c.exp)+(d<=180?' ('+d+' วัน)':'')+'</td><td>'+c.bal+' / '+c.qty0+'</td><td style="white-space:nowrap">'+(c.status==='ปิด'?'<button class="b" data-open="'+c.id+'">เปิดลัง</button> ':'')+(c.status!=='หมด'?'<button class="b" data-adj="'+c.id+'">ปรับยอด</button> ':'')+'<button class="b" data-lbl="'+c.id+'">ป้าย</button></td></tr>'}).join('')+'</tbody></table></div></div>'}).join('')||'<p class="hint">ยังไม่มีลังในระบบ — เริ่มที่ "เตรียมรับเข้า" (เลือก ยอดยกมา สำหรับของที่มีอยู่แล้ว)</p>';
+ }
+ if(tab==='fm'){
+  var mo=$('ltFmMonth').value,fq=($('ltFmQ').value||'').toLowerCase();
+  var mm=mo?('/'+mo.slice(5,7)+'/'+(+mo.slice(0,4)+543)):'';
+  var f=(TABS.fm06||[]).filter(function(r){return(!mm||String(r[0]).indexOf(mm)>=0)&&(!fq||r.join(' ').toLowerCase().indexOf(fq)>=0)}).slice().reverse();
+  $('ltFmList').innerHTML=f.map(function(r){return'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+esc(r[6])+'</td><td>'+esc(r[8])+'</td><td>'+esc(r[10])+'</td><td>'+esc(r[11])+'</td><td>'+esc(r[12])+'</td><td>'+esc(r[13])+'</td></tr>'}).join('')||'<tr><td colspan="10" class="hint">ไม่มีรายการ</td></tr>';
+  var f3=(TABS.fm03||[]).filter(function(r){return!mm||String(r[0]).indexOf(mm)>=0}).slice().reverse();
+  $('ltF3List').innerHTML=f3.map(function(r){return'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td><td>'+esc(r[5])+'</td><td>'+esc(r[7])+'</td><td>'+esc(r[8])+'</td><td>'+esc(r[9])+'</td><td>'+esc(r[10])+'</td><td>'+esc(r[11])+'</td><td>'+(r[13]?'<a href="'+esc(r[13])+'" target="_blank" rel="noopener">PDF</a>':'')+'</td></tr>'}).join('')||'<tr><td colspan="11" class="hint">ไม่มีรายการ</td></tr>';
+ }
+ if(tab==='alert'){
+  $('ltAlertList').innerHTML=(TABS.alerts||[]).slice().reverse().slice(0,300).map(function(r){return'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td></tr>'}).join('')||'<tr><td colspan="3" class="hint">ไม่มี</td></tr>';
+  $('ltLedList').innerHTML=(TABS.led||[]).slice().reverse().slice(0,300).map(function(r){return'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[4])+'</td><td>'+esc(r[5])+'</td><td>'+esc(r[6])+'</td><td>'+esc(r[7])+'</td></tr>'}).join('')||'<tr><td colspan="7" class="hint">ไม่มี</td></tr>';
+ }
+}
+['ltQ','ltShowOut','ltFmMonth','ltFmQ'].forEach(function(i){$(i).addEventListener('input',render);$(i).addEventListener('change',render)});
+(function(){var d=new Date();$('ltFmMonth').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')})();
+
+// ── อ่าน LPI ─────────────────────────────
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+function linesFromItems(pages){var out=[];pages.forEach(function(items){var rows=[];items.forEach(function(it){if(!it.str)return;var y=Math.round(it.transform[5]);var r=rows.find(function(r){return Math.abs(r.y-y)<=2});if(!r)rows.push(r={y:y,parts:[]});r.parts.push({x:it.transform[4],s:it.str})});rows.sort(function(a,b){return b.y-a.y});rows.forEach(function(r){r.parts.sort(function(a,b){return a.x-b.x});out.push(r.parts.map(function(p){return p.s}).join(' '))})});return out.map(function(l){return l.replace(/[\u0000-\u001F\u0370-\u03FF\u1F00-\u1FFF]+/g,' ').replace(/\s+/g,' ').trim()}).filter(Boolean)}
+function beToIso(s){var m=String(s).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return'';var y=+m[3];if(y>2400)y-=543;return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}
+function parseLPI(lines){var txt=lines.join('\n'),r={lpi:'',invoice:'',items:[]};var n=txt.match(/\b(\d{13})\b/);if(n)r.lpi=n[1];var iv=txt.match(/Invoice\s+([A-Za-z0-9][\w\-\/\.]*)\s+Invoice\s+(\d{1,2}\/\d{1,2}\/\d{4})/);if(iv)r.invoice=iv[1];
+ var cur=null;lines.forEach(function(l){var h=l.match(/^(\d+)\s+Invoice\s+(\d+)\s+(U1M\S*)/);if(h){cur={reg:h[3],src:'',lot:'',mfg:'',exp:'',qty:'',unit:''};r.items.push(cur);return}if(!cur)return;
+  var c=l.match(/^(.*?)\s*CAT NO\b/i);if(c&&!cur.src)cur.src=c[1].trim();
+  var b=l.match(/batch\/lot\s+(\S+)\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}\/\d{1,2}\/\d{4})/i);if(b){cur.lot=b[1];cur.mfg=beToIso(b[2]);cur.exp=beToIso(b[3])}
+  var q=l.match(/(\d[\d,]*(?:\.\d+)?)\s+([A-Za-z]{2,})$/);if(q&&!/MILLIMETRE|CENTIMETRE|METRE|CM|MM|INCH/i.test(q[2])&&!/batch/i.test(l)){cur.qty=q[1].replace(/,/g,'');cur.unit=q[2]}});return r}
+function guess(src){var k=(src||'').toLowerCase();if(ST.map[src])return ST.map[src];var p=ST.products.find(function(p){var n=p.name.toLowerCase();return k&&(n.indexOf(k)>=0||k.indexOf(n)>=0)});return p?p.barcode:''}
+$('ltPdf').onchange=async function(e){var f=e.target.files[0];if(!f)return;var m=$('ltPdfMsg');m.innerHTML='<div class="msg m-i">กำลังอ่านไฟล์...</div>';fileUrl='';
+ try{var buf=await f.arrayBuffer();var doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise;var pages=[];for(var i=1;i<=doc.numPages;i++){var pg=await doc.getPage(i);pages.push((await pg.getTextContent()).items)}
+  var r=parseLPI(linesFromItems(pages));if(!r.items.length)throw new Error('ไม่พบรายการสินค้าในไฟล์ (อาจไม่ใช่ไฟล์ LPI)');
+  $('ltLpi').value=r.lpi||f.name.replace(/\.pdf$/i,'');$('ltInv').value=r.invoice;
+  items=r.items.map(function(it){return{src:it.src,reg:it.reg,barcode:guess(it.src),lot:it.lot,mfg:it.mfg,exp:it.exp,qty:it.qty,unit:it.unit,cartons:1,per:it.qty||''}});render();
+  m.innerHTML='<div class="msg m-ok">อ่านได้ '+items.length+' รายการ — ตรวจและเลือกสินค้าให้ครบ แล้วกด สร้างรายการ</div>';
+  if(items.some(function(x){return/^n\/?a$/i.test(x.lot)}))m.innerHTML+='<div class="msg m-w">มีรายการที่ Lot ใน LPI เป็น N/A — กรอก Lot จากฉลากลังได้ที่นี่ หรือตอนตรวจรับ</div>';
+ }catch(err){m.innerHTML='<div class="msg m-b">'+esc(err.message)+'</div>'}};
+$('ltItems').addEventListener('change',function(e){var i=e.target.dataset.i,k=e.target.dataset.k;if(i===undefined)return;items[i][k]=e.target.value;if(k!=='barcode')return;render()});
+$('ltItems').addEventListener('input',function(e){var i=e.target.dataset.i,k=e.target.dataset.k;if(i!==undefined&&k!=='barcode')items[i][k]=e.target.value});
+$('ltItems').onclick=function(e){var d=e.target.dataset.del;if(d!==undefined){items.splice(+d,1);render()}};
+$('ltAddRow').onclick=function(){items.push({src:'',reg:'',barcode:'',lot:'',mfg:'',exp:'',qty:'',unit:'',cartons:1,per:''});render()};
+$('ltPrepSave').onclick=async function(){var bad=items.find(function(it){return!it.barcode||!it.lot||!it.exp||!(+it.cartons>0)||!(+it.per>0)});var m=$('ltPrepMsg');
+ if(!items.length)return m.innerHTML='<div class="msg m-b">ยังไม่มีรายการ</div>';if(bad)return m.innerHTML='<div class="msg m-b">กรอกให้ครบทุกแถว: สินค้า Lot EXP จำนวนลัง ชิ้น/ลัง</div>';
+ var op=$('ltType').value==='opening';if(op&&items.some(function(x){return/^n\/?a$/i.test(x.lot)}))return m.innerHTML='<div class="msg m-b">ยอดยกมาต้องใส่ Lot จริง (ไม่ใช่ N/A)</div>';
+ this.disabled=true;try{var j=await api('/api/lot/prepare',{type:op?'opening':'new',lpi:$('ltLpi').value.trim(),invoice:$('ltInv').value.trim(),file:fileUrl,user:who(),items:items.map(function(it){return{barcode:it.barcode,name:pname(it.barcode),lot:it.lot.trim(),mfg:it.mfg,exp:it.exp,cartons:it.cartons,per:it.per,mapKey:it.src&&ST.map[it.src]!==it.barcode?it.src:''}})});
+  m.innerHTML='<div class="msg m-ok">สร้าง '+j.ids.length+' ลัง ('+j.ids[0]+(j.ids.length>1?' – '+j.ids[j.ids.length-1]:'')+') '+(op?'เข้าคลังแล้ว — พิมพ์ป้ายลังได้เลย':'รอตรวจรับ')+'</div>';var ids=j.ids;items=[];fileUrl='';$('ltPdf').value='';$('ltPdfMsg').innerHTML='';await load();
+  if(op)modal('พิมพ์ป้ายลัง','<p>พิมพ์ป้ายลัง '+ids.length+' ใบตอนนี้เลยไหม?</p>',[{l:'พิมพ์',c:'p',f:function(){printLabels(ids)}},{l:'ภายหลัง'}])}catch(err){m.innerHTML='<div class="msg m-b">'+esc(err.message)+'</div>'}this.disabled=false};
+$('ltWait').onclick=async function(e){var id=e.target.dataset.cancel;if(!id)return;try{await api('/api/lot/cancel',{ids:[id]});load()}catch(err){alert1(err.message)}};
+
+// ── ตรวจรับ ───────────────────────────────
+$('ltChkAll').onchange=function(){document.querySelectorAll('.ltChk').forEach(function(c){c.checked=$('ltChkAll').checked})};
+async function receive(ok){var ids=[].map.call(document.querySelectorAll('.ltChk:checked'),function(c){return c.value}),m=$('ltRecvMsg');if(!ids.length)return m.innerHTML='<div class="msg m-b">ติ๊กเลือกลังก่อน</div>';
+ var lot={},miss=[];document.querySelectorAll('.ltLotIn').forEach(function(i){if(ids.indexOf(i.dataset.id)>=0){if(i.value.trim())lot[i.dataset.id]=i.value.trim();else miss.push(i.dataset.id)}});
+ if(ok&&miss.length)return m.innerHTML='<div class="msg m-b">กรอก Lot จากฉลากลังให้ครบ: '+miss.join(', ')+'</div>';
+ if(!ok&&!$('ltRecvNote').value.trim())return m.innerHTML='<div class="msg m-b">ใส่หมายเหตุว่าไม่ผ่านเพราะอะไร</div>';
+ try{var j=await api('/api/lot/receive',{ids:ids,ok:ok,lot:lot,note:$('ltRecvNote').value.trim(),user:who()});$('ltRecvNote').value='';await load();
+  if(ok){m.innerHTML='<div class="msg m-ok">รับเข้า '+j.count+' ลัง แล้ว — ติดป้ายลัง ปิดเทป และตัดสต็อกรวมให้แล้ว</div>';modal('พิมพ์ป้ายลัง','<p>พิมพ์ป้ายลัง '+ids.length+' ใบตอนนี้เลยไหม?</p>',[{l:'พิมพ์',c:'p',f:function(){printLabels(ids)}},{l:'ภายหลัง'}])}
+  else m.innerHTML='<div class="msg m-w">ย้าย '+j.count+' ลัง ไปมุมกักกันแล้ว (แจ้งกรรมการแล้ว)</div>'}catch(err){m.innerHTML='<div class="msg m-b">'+esc(err.message)+'</div>'}}
+$('ltRecvOk').onclick=function(){receive(true)};$('ltRecvNg').onclick=function(){receive(false)};
+
+// ── ลัง / Lot ────────────────────────────
+async function openCarton(id,reason,prevReason){var j=await api('/api/lot/open',{id:id,user:who(),reason:reason||'',prevReason:prevReason||''});
+ if(j.fefo){modal('ไม่ใช่ลัง EXP ใกล้สุด','<p>ลังที่ควรเปิดคือ <b>'+esc(j.best.id)+'</b> Lot '+esc(j.best.lot)+' EXP '+th(j.best.exp)+'</p><label>ถ้ายังจะเปิดลังนี้ ใส่เหตุผล</label><input id="ltFeR">',[{l:'เปิด '+j.best.id+' แทน',c:'p',f:async function(){await openCarton(j.best.id,'',prevReason)}},{l:'เปิดลังนี้',f:async function(){var r=$('ltFeR').value.trim();if(!r)return false;await openCarton(id,r,prevReason)}},{l:'ยกเลิก'}]);return}
+ await load()}
+$('ltStockList').onclick=function(e){var d=e.target.dataset,C=ST.cartons;
+ if(d.lbl)return printLabels([d.lbl]);
+ if(d.open){var c=C.find(function(x){return x.id===d.open}),cur=C.filter(function(x){return x.barcode===c.barcode&&x.status==='เปิด'&&x.bal>0});
+  if(cur.length)return modal('ลังเปิดเดิมยังมียอดในระบบ','<p>'+cur.map(function(o){return'ลัง <b>'+o.id+'</b> Lot '+esc(o.lot)+' เหลือ <b>'+o.bal+'</b> ชิ้น'}).join('<br>')+'</p><p>ถ้าลังเดิมของหมดจริง ระบบจะปรับยอดลงเป็น 0 และแจ้งเตือนให้ตรวจสอบ</p><label>เหตุผล</label><select id="ltClR"><option>ยังไม่ทราบ ต้องตรวจสอบ</option><option>ขายไปแล้วไม่ได้สแกน</option><option>ชำรุด/ทิ้ง</option><option>นับผิด</option></select>',[{l:'ของหมดจริง เปิดลังใหม่',c:'p',f:async function(){await openCarton(d.open,'',$('ltClR').value)}},{l:'ยกเลิก'}]);
+  return modal('เปิดลัง '+d.open,'<p>'+esc(c.name)+' · Lot '+esc(c.lot)+' · EXP '+th(c.exp)+'</p><p>ตัดเทป แล้ววางลังนี้ไว้ด้านหน้าเป็นลังหยิบขาย</p>',[{l:'เปิดลัง',c:'p',f:async function(){await openCarton(d.open)}},{l:'ยกเลิก'}])}
+ if(d.adj){var a=C.find(function(x){return x.id===d.adj});modal('ปรับยอดลัง '+a.id,'<p>'+esc(a.name)+' Lot '+esc(a.lot)+' · ในระบบ <b>'+a.bal+'</b> ชิ้น</p><label>นับได้จริง (ชิ้น)</label><input id="ltAjN" type="number" min="0" value="'+a.bal+'"><label style="margin-top:8px">เหตุผล</label><select id="ltAjR"><option>นับผิด</option><option>ขายไปแล้วไม่ได้สแกน (ต้องลง FM-06 เพิ่ม)</option><option>ชำรุด/ทิ้ง (FM-08/09)</option><option>ของคืนจากลูกค้า</option><option>หยิบผิดลัง</option><option>อื่น ๆ</option></select><input id="ltAjX" placeholder="รายละเอียดเพิ่มเติม" style="margin-top:8px"><label style="margin-top:8px">รหัสกรรมการ</label><input id="ltAjP" type="password" autocomplete="off">',
+  [{l:'บันทึกปรับยอด',c:'p',f:async function(){await api('/api/lot/adjust',{id:a.id,newBal:$('ltAjN').value,reason:$('ltAjR').value+' '+$('ltAjX').value,pin:$('ltAjP').value,user:who()});await load()}},{l:'ยกเลิก'}])}};
+
+// ── FM / เรียกคืน ─────────────────────────
+function printDoc(title,head,rows){$('ltPrint').innerHTML='<div class="doc"><style>@page{size:A4 landscape;margin:10mm}</style><div style="display:flex;justify-content:space-between;font-weight:700;font-size:13pt"><span>บริษัท เคเอ็น เว็ท ซัพพลาย จำกัด</span><span>'+esc(title)+'</span></div><div style="margin:2mm 0 3mm">พิมพ์เมื่อ '+th(ST.today)+' โดย '+esc(who())+'</div><table><thead><tr>'+head.map(function(h){return'<th>'+esc(h)+'</th>'}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return'<tr>'+r.map(function(c){return'<td>'+esc(c)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table><div style="margin-top:8mm">ผู้ตรวจสอบ ................................................ วันที่ ......../......../........</div></div>';setTimeout(function(){window.print()},200)}
+function monthRows(rows){var mo=$('ltFmMonth').value,mm=mo?('/'+mo.slice(5,7)+'/'+(+mo.slice(0,4)+543)):'';return(rows||[]).filter(function(r){return!mm||String(r[0]).indexOf(mm)>=0})}
+$('ltFmPrint').onclick=function(){printDoc('FM-06 บันทึกการจำหน่ายเครื่องมือแพทย์ เดือน '+$('ltFmMonth').value,['วันที่','เลขบิล','ลูกค้า','ติดต่อ','สินค้า','Lot','MFG','EXP','จำนวน','ลัง','ผู้แพ็ค'],monthRows(TABS.fm06).map(function(r){return[r[0],r[2],r[3],r[4],r[6],r[8],r[9],r[10],r[11],r[12],r[13]]}))};
+$('ltF3Print').onclick=function(){printDoc('FM-03 บันทึกการรับเครื่องมือแพทย์ เดือน '+$('ltFmMonth').value,['วันที่รับ','LPI','Invoice','สินค้า','Lot','MFG','EXP','ลัง','จำนวน','ผลตรวจ','ผู้รับ','หมายเหตุ'],monthRows(TABS.fm03).map(function(r){return[r[0],r[1],r[2],r[3],r[5],r[6],r[7],r[8],r[9],r[10],r[11],r[12]]}))};
+$('ltFmCsv').onclick=function(){var h=['วันที่','เวลา','เลขบิล','ลูกค้า','ติดต่อ','ช่องทาง','สินค้า','บาร์โค้ด','Lot','MFG','EXP','จำนวน','ลัง','ผู้แพ็ค'];var csv='\ufeff'+[h].concat(monthRows(TABS.fm06)).map(function(r){return r.map(function(x){return'"'+String(x==null?'':x).replace(/"/g,'""')+'"'}).join(',')}).join('\n');var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='FM-06_'+$('ltFmMonth').value+'.csv';a.click()};
+var rcRows=[];
+$('ltRcGo').onclick=async function(){var lot=$('ltRcLot').value.trim();if(!lot)return;await loadTabs();var rs=(TABS.fm06||[]).filter(function(r){return String(r[8]).toLowerCase().indexOf(lot.toLowerCase())>=0});var by={};rs.forEach(function(r){var k=r[3]+'|'+r[4];(by[k]=by[k]||{c:r[3],t:r[4],q:0,b:[],p:[]}).q+=+r[11]||0;if(by[k].b.indexOf(r[2])<0)by[k].b.push(r[2]);if(by[k].p.indexOf(r[6]+' ('+r[8]+')')<0)by[k].p.push(r[6]+' ('+r[8]+')')});
+ var L=Object.values(by),st=ST.cartons.filter(function(c){return String(c.lot).toLowerCase().indexOf(lot.toLowerCase())>=0&&['เปิด','ปิด','กักกัน'].indexOf(c.status)>=0});rcRows=L.map(function(x){return[x.c,x.t,x.b.join(', '),x.p.join(', '),x.q]});
+ $('ltRcOut').innerHTML='<div class="msg m-i">ลูกค้า <b>'+L.length+'</b> ราย · จำหน่ายแล้ว <b>'+rs.reduce(function(s,r){return s+(+r[11]||0)},0)+'</b> ชิ้น · คงเหลือในคลัง <b>'+st.reduce(function(s,c){return s+c.bal},0)+'</b> ชิ้น'+(st.length?' ('+st.map(function(c){return c.id}).join(', ')+')':'')+'</div><div class="scroll" style="margin-top:10px"><table><thead><tr><th>ลูกค้า</th><th>ติดต่อ/ออเดอร์</th><th>บิล</th><th>สินค้า</th><th>จำนวน</th></tr></thead><tbody>'+rcRows.map(function(r){return'<tr>'+r.map(function(c){return'<td>'+esc(c)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div><p class="hint">ค้นหาแบบมีคำนี้อยู่ในเลข Lot จึงรวม Lot ผสม (MIX) ที่มีเลขนี้ด้วย</p>'};
+$('ltRcPrint').onclick=function(){if(!rcRows.length)return alert1('ค้นหาก่อน');printDoc('รายชื่อลูกค้า Lot '+$('ltRcLot').value.trim()+' (FM-18)',['ลูกค้า','ติดต่อ/ออเดอร์','บิล','สินค้า','จำนวน','ติดต่อแล้ว / วันที่'],rcRows.map(function(r){return r.concat([''])}))};
+$('ltSetup').onclick=async function(){try{var j=await api('/api/lot/setup',{});alert1(j.created.length?'สร้างแท็บ: '+j.created.join(', '):'มีแท็บครบแล้ว');load()}catch(e){alert1(e.message)}};
+
+// ── ป้ายลัง 4x6 ───────────────────────────
+function printLabels(ids){var cs=ids.map(function(id){return ST.cartons.find(function(c){return c.id===id})}).filter(Boolean);
+ $('ltPrint').innerHTML='<style>@page{size:100mm 150mm;margin:0}</style>'+cs.map(function(c){return'<div class="lbl"><div class="h"><span>KN Vet Supply · ป้ายลัง</span><span>'+c.id+'</span></div><div class="pn">'+esc(c.name)+'</div><div class="kv">Lot<br><span class="big">'+esc(c.lot)+'</span></div><div class="kv">EXP <b>'+th(c.exp)+'</b> &nbsp; MFG '+th(c.mfg)+'</div><div class="kv">จำนวน <b>'+c.qty0+'</b> ชิ้น · รับเข้า '+th(c.recv)+'<br>LPI '+esc(c.lpi||'-')+'</div><svg id="ltb'+c.id+'"></svg><div class="st">☐ ปิด &nbsp;&nbsp; ☐ เปิดขาย วันที่ ......../......../........</div><div class="no">ห้ามเปิด<br><span style="font-size:11pt">จนกว่าลังเปิดจะหมด และกด "เปิดลัง" ในระบบ</span></div></div>'}).join('');
+ try{cs.forEach(function(c){JsBarcode('#ltb'+c.id,c.id,{format:'CODE128',width:3,height:80,fontSize:22,margin:0})})}catch(e){}setTimeout(function(){window.print()},300)}
+})();
+</script>
+<!-- ═════════ จบ LOT ═════════ -->
+
 </body>
 </html>
