@@ -767,7 +767,7 @@ init();
    <div><label for="ltType">ประเภท</label><select id="ltType"><option value="new">รับเข้าใหม่</option><option value="opening">ยอดยกมา (นับสต็อกตั้งต้น)</option></select></div></div>
    <div id="ltPdfMsg"></div>
    <div class="grid" style="margin-top:10px"><div><label for="ltLpi">เลข LPI</label><input id="ltLpi"></div><div><label for="ltInv">Invoice</label><input id="ltInv"></div></div>
-   <div class="scroll" style="margin-top:10px"><table><thead><tr><th>#</th><th>ชื่อใน LPI</th><th style="min-width:190px">สินค้าในระบบ</th><th>Lot</th><th>MFG</th><th>EXP</th><th>จำนวนใน LPI</th><th style="width:80px">จำนวนลัง</th><th style="width:90px">หน่วย/ลัง</th><th></th></tr></thead><tbody id="ltItems"></tbody></table></div>
+   <div class="scroll" style="margin-top:10px"><table><thead><tr><th>#</th><th>ชื่อใน LPI</th><th style="min-width:190px">สินค้าในระบบ</th><th>Lot</th><th>MFG</th><th>EXP</th><th>จำนวนใน LPI</th><th style="width:95px">LPI ต่อ 1 หน่วยนับ</th><th>= หน่วยนับ</th><th style="width:80px">จำนวนลัง</th><th style="width:100px">หน่วยนับ/ลัง</th><th></th></tr></thead><tbody id="ltItems"></tbody></table></div>
    <div class="row"><button class="b" id="ltAddRow">+ เพิ่มแถว (กรอกเอง)</button><button class="b p" id="ltPrepSave">สร้างรายการ</button></div>
    <div id="ltPrepMsg"></div></div>
    <div class="card"><h3>รายการรอรับ</h3><div class="scroll"><table><thead><tr><th>ลัง</th><th>สินค้า</th><th>Lot</th><th>EXP</th><th>ชิ้น</th><th>LPI</th><th></th></tr></thead><tbody id="ltWait"></tbody></table></div></div>
@@ -834,13 +834,17 @@ function render(){
  $('ltKpi').innerHTML='<div>ลังพร้อมขาย<b>'+live.length+'</b></div><div>รอตรวจรับ<b>'+C.filter(function(c){return c.status==='รอรับ'}).length+'</b></div><div>ใกล้หมดอายุ ≤ 6 เดือน<b style="color:'+(near.length?'var(--red)':'inherit')+'">'+near.length+' ลัง</b></div><div>สินค้าที่ยังไม่มีลังเปิด<b>'+noOpen.length+'</b></div>';
  var opts='<option value="">— เลือกสินค้า —</option>'+ST.products.map(function(p){return'<option value="'+esc(p.barcode)+'">'+esc(p.name)+'</option>'}).join('');
  if(tab==='prep'){
-  $('ltItems').innerHTML=items.map(function(it,i){var chk=it.qty&&it.cartons&&it.per&&(+it.cartons*+it.per!==+it.qty);return'<tr><td>'+(i+1)+'</td><td>'+esc(it.src||'-')+'<div class="hint">'+esc(it.reg||'')+'</div></td><td><select data-i="'+i+'" data-k="barcode">'+opts.replace('value="'+esc(it.barcode)+'"','value="'+esc(it.barcode)+'" selected')+'</select></td><td><input data-i="'+i+'" data-k="lot" value="'+esc(it.lot)+'"></td><td><input type="date" data-i="'+i+'" data-k="mfg" value="'+esc(it.mfg)+'"></td><td><input type="date" data-i="'+i+'" data-k="exp" value="'+esc(it.exp)+'"></td><td>'+esc(it.qty?it.qty+' '+(it.unit||''):'-')+'</td><td><input type="number" min="1" data-i="'+i+'" data-k="cartons" value="'+esc(it.cartons)+'"></td><td><input type="number" min="1" data-i="'+i+'" data-k="per" value="'+esc(it.per)+'">'+(chk?'<div class="hint" style="color:var(--red)">รวม '+(+it.cartons*+it.per)+' ≠ LPI</div>':'')+'</td><td><button class="b r" data-del="'+i+'">ลบ</button></td></tr>'}).join('')||'<tr><td colspan="10" class="hint">แนบไฟล์ LPI หรือกด "เพิ่มแถว"</td></tr>';
+  $('ltItems').innerHTML=items.map(function(it,i){var u=punit(it.barcode),tot=convTotal(it),sum=(+it.cartons||0)*(+it.per||0),bad=tot!==null&&sum&&sum!==tot;
+   return'<tr><td>'+(i+1)+'</td><td>'+esc(it.src||'-')+'<div class="hint">'+esc(it.reg||'')+'</div></td><td><select data-i="'+i+'" data-k="barcode">'+opts.replace('value="'+esc(it.barcode)+'"','value="'+esc(it.barcode)+'" selected')+'</select></td><td><input data-i="'+i+'" data-k="lot" value="'+esc(it.lot)+'"></td><td><input type="date" data-i="'+i+'" data-k="mfg" value="'+esc(it.mfg)+'"></td><td><input type="date" data-i="'+i+'" data-k="exp" value="'+esc(it.exp)+'"></td><td>'+esc(it.qty?it.qty+' '+(it.unit||''):'-')+'</td>'
+   +'<td>'+(it.qty?'<input type="number" min="1" data-i="'+i+'" data-k="conv" value="'+esc(it.conv)+'">':'-')+'</td>'
+   +'<td style="white-space:nowrap"><b>'+(tot!==null?tot+' '+esc(u||''):'-')+'</b>'+(tot!==null&&tot%1?'<div class="hint" style="color:var(--red)">ไม่ลงตัว — ตรวจตัวเลข</div>':'')+'</td>'
+   +'<td><input type="number" min="1" data-i="'+i+'" data-k="cartons" value="'+esc(it.cartons)+'"></td><td><input type="number" min="1" data-i="'+i+'" data-k="per" value="'+esc(it.per)+'"><div class="hint">'+esc(u||'')+'/ลัง</div>'+(bad?'<div class="hint" style="color:var(--red)">รวม '+sum+' ≠ '+tot+' '+esc(u||'')+'</div>':'')+'</td><td><button class="b r" data-del="'+i+'">ลบ</button></td></tr>'}).join('')||'<tr><td colspan="12" class="hint">แนบไฟล์ LPI หรือกด "เพิ่มแถว"</td></tr>';
   var w=C.filter(function(c){return c.status==='รอรับ'});
   $('ltWait').innerHTML=w.map(function(c){return'<tr><td>'+c.id+'</td><td>'+esc(c.name)+'</td><td>'+esc(c.lot)+'</td><td>'+th(c.exp)+'</td><td>'+c.qty0+'</td><td>'+esc(c.lpi)+'</td><td><button class="b r" data-cancel="'+c.id+'">ยกเลิก</button></td></tr>'}).join('')||'<tr><td colspan="7" class="hint">ไม่มี</td></tr>';
  }
  if(tab==='recv'){
   var rw=C.filter(function(c){return c.status==='รอรับ'});
-  $('ltRecvList').innerHTML=rw.map(function(c){var na=/^n\/?a$/i.test(c.lot);return'<tr><td><input type="checkbox" class="ltChk" value="'+c.id+'" style="width:auto"></td><td>'+c.id+'</td><td>'+esc(c.name)+'</td><td>'+(na?'<input class="ltLotIn" data-id="'+c.id+'" placeholder="กรอก Lot จากฉลากลัง" style="border-color:var(--red)">':'<b>'+esc(c.lot)+'</b>')+'</td><td>'+th(c.mfg)+'</td><td><b>'+th(c.exp)+'</b></td><td>'+c.qty0+'</td><td>'+esc(c.lpi)+'</td></tr>'}).join('')||'<tr><td colspan="8" class="hint">ไม่มีของรอตรวจรับ</td></tr>';
+  $('ltRecvList').innerHTML=rw.map(function(c){var na=/^n\/?a$/i.test(c.lot);return'<tr><td><input type="checkbox" class="ltChk" value="'+c.id+'" style="width:auto"></td><td>'+c.id+'</td><td>'+esc(c.name)+'</td><td>'+(na?'<input class="ltLotIn" data-id="'+c.id+'" placeholder="กรอก Lot จากฉลากลัง" style="border-color:var(--red)">':'<b>'+esc(c.lot)+'</b>')+'</td><td>'+th(c.mfg)+'</td><td><b>'+th(c.exp)+'</b></td><td>'+c.qty0+' '+esc(punit(c.barcode))+'</td><td>'+esc(c.lpi)+'</td></tr>'}).join('')||'<tr><td colspan="8" class="hint">ไม่มีของรอตรวจรับ</td></tr>';
  }
  if(tab==='stock'){
   var q=($('ltQ').value||'').trim().toLowerCase(),so=$('ltShowOut').checked;
@@ -875,22 +879,33 @@ function parseLPI(lines){var txt=lines.join('\n'),r={lpi:'',invoice:'',items:[]}
   var c=l.match(/^(.*?)\s*CAT NO\b/i);if(c&&!cur.src)cur.src=c[1].trim();
   var b=l.match(/batch\/lot\s+(\S+)\s+(\d{1,2}\/\d{1,2}\/\d{4})\s+(\d{1,2}\/\d{1,2}\/\d{4})/i);if(b){cur.lot=b[1];cur.mfg=beToIso(b[2]);cur.exp=beToIso(b[3])}
   var q=l.match(/(\d[\d,]*(?:\.\d+)?)\s+([A-Za-z]{2,})$/);if(q&&!/MILLIMETRE|CENTIMETRE|METRE|CM|MM|INCH/i.test(q[2])&&!/batch/i.test(l)){cur.qty=q[1].replace(/,/g,'');cur.unit=q[2]}});return r}
+function punit(bc){var p=ST.products.find(function(x){return x.barcode===bc});return p?p.unit:''}
+function guessConv(bc,lpiUnit){var p=ST.products.find(function(x){return x.barcode===bc});if(!p)return'';var n=(p.name+' '+(p.note||'')).replace(/\s+/g,' ');
+ var m=n.match(/(\d[\d,]*)\s*(?:ชิ้น|หลอด|ม้วน|แผ่น|เส้น|ตัว|คู่|ซอง|ขวด|อัน)?\s*\/\s*(?:กล่อง|แพ็ค|เเพ็ค|ห่อ|ลัง|แพค|เเพค|มัด)/);if(m)return m[1].replace(/,/g,'');
+ if(/roll/i.test(lpiUnit)&&/ม้วน/.test(p.unit))return'1';return''}
+function convTotal(it){if(!it.qty||!(+it.conv>0))return null;return Math.round(+it.qty/(+it.conv)*1000)/1000}
 function guess(src){var k=(src||'').toLowerCase();if(ST.map[src])return ST.map[src];var p=ST.products.find(function(p){var n=p.name.toLowerCase();return k&&(n.indexOf(k)>=0||k.indexOf(n)>=0)});return p?p.barcode:''}
 $('ltPdf').onchange=async function(e){var f=e.target.files[0];if(!f)return;var m=$('ltPdfMsg');m.innerHTML='<div class="msg m-i">กำลังอ่านไฟล์...</div>';fileUrl='';
  try{var buf=await f.arrayBuffer();var doc=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise;var pages=[];for(var i=1;i<=doc.numPages;i++){var pg=await doc.getPage(i);pages.push((await pg.getTextContent()).items)}
   var r=parseLPI(linesFromItems(pages));if(!r.items.length)throw new Error('ไม่พบรายการสินค้าในไฟล์ (อาจไม่ใช่ไฟล์ LPI)');
   $('ltLpi').value=r.lpi||f.name.replace(/\.pdf$/i,'');$('ltInv').value=r.invoice;
-  items=r.items.map(function(it){return{src:it.src,reg:it.reg,barcode:guess(it.src),lot:it.lot,mfg:it.mfg,exp:it.exp,qty:it.qty,unit:it.unit,cartons:1,per:it.qty||''}});render();
+  items=r.items.map(function(it){var bc=guess(it.src),cv=guessConv(bc,it.unit);var o={src:it.src,reg:it.reg,barcode:bc,lot:it.lot,mfg:it.mfg,exp:it.exp,qty:it.qty,unit:it.unit,conv:cv,cartons:1,per:''};var t=convTotal(o);if(t!==null&&t%1===0)o.per=t;return o});render();
   m.innerHTML='<div class="msg m-ok">อ่านได้ '+items.length+' รายการ — ตรวจและเลือกสินค้าให้ครบ แล้วกด สร้างรายการ</div>';
   if(items.some(function(x){return/^n\/?a$/i.test(x.lot)}))m.innerHTML+='<div class="msg m-w">มีรายการที่ Lot ใน LPI เป็น N/A — กรอก Lot จากฉลากลังได้ที่นี่ หรือตอนตรวจรับ</div>';
  }catch(err){m.innerHTML='<div class="msg m-b">'+esc(err.message)+'</div>'}};
-$('ltItems').addEventListener('change',function(e){var i=e.target.dataset.i,k=e.target.dataset.k;if(i===undefined)return;items[i][k]=e.target.value;if(k!=='barcode')return;render()});
+$('ltItems').addEventListener('change',function(e){var i=e.target.dataset.i,k=e.target.dataset.k;if(i===undefined)return;var it=items[i];it[k]=e.target.value;
+ if(k==='barcode'){it.conv=guessConv(it.barcode,it.unit)||it.conv}
+ if((k==='barcode'||k==='conv'||k==='cartons')&&it.qty){var t=convTotal(it);if(t!==null&&t%1===0&&+it.cartons>0&&t%(+it.cartons)===0)it.per=t/(+it.cartons)}
+ render()});
 $('ltItems').addEventListener('input',function(e){var i=e.target.dataset.i,k=e.target.dataset.k;if(i!==undefined&&k!=='barcode')items[i][k]=e.target.value});
 $('ltItems').onclick=function(e){var d=e.target.dataset.del;if(d!==undefined){items.splice(+d,1);render()}};
 $('ltAddRow').onclick=function(){items.push({src:'',reg:'',barcode:'',lot:'',mfg:'',exp:'',qty:'',unit:'',cartons:1,per:''});render()};
 $('ltPrepSave').onclick=async function(){var bad=items.find(function(it){return!it.barcode||!it.lot||!it.exp||!(+it.cartons>0)||!(+it.per>0)});var m=$('ltPrepMsg');
  if(!items.length)return m.innerHTML='<div class="msg m-b">ยังไม่มีรายการ</div>';if(bad)return m.innerHTML='<div class="msg m-b">กรอกให้ครบทุกแถว: สินค้า Lot EXP จำนวนลัง ชิ้น/ลัง</div>';
  var op=$('ltType').value==='opening';if(op&&items.some(function(x){return/^n\/?a$/i.test(x.lot)}))return m.innerHTML='<div class="msg m-b">ยอดยกมาต้องใส่ Lot จริง (ไม่ใช่ N/A)</div>';
+ var conv=items.find(function(it){return it.qty&&!(+it.conv>0)});if(conv)return m.innerHTML='<div class="msg m-b">กรอกช่อง "LPI ต่อ 1 หน่วยนับ" ให้ครบ (เช่น 100 หลอด/แพ็ค ใส่ 100; ถ้าหน่วยเดียวกันใส่ 1)</div>';
+ var mis=items.find(function(it){var t=convTotal(it);return t!==null&&(+it.cartons)*(+it.per)!==t});if(mis)return m.innerHTML='<div class="msg m-b">'+esc(pname(mis.barcode))+': จำนวนลัง × หน่วยนับ/ลัง = '+((+mis.cartons)*(+mis.per))+' ไม่ตรงกับ LPI ('+convTotal(mis)+' '+esc(punit(mis.barcode))+')</div>';
+ var btn=this;if(!btn._ok){return modal('ยืนยันสร้างรายการ','<p>'+(op?'<b>ยอดยกมา</b> — ลังเข้าคลังทันที ไม่เพิ่มยอดสต็อก':'<b>รับเข้าใหม่</b> — สร้างลังรอตรวจรับ (ยังไม่เพิ่มยอดสต็อก)')+'</p><table style="width:100%;font-size:13px"><tr><th style="text-align:left">สินค้า</th><th>Lot</th><th>ลัง</th><th>รวม</th></tr>'+items.map(function(it){return'<tr><td>'+esc(pname(it.barcode))+'</td><td>'+esc(it.lot)+'</td><td style="text-align:center">'+esc(it.cartons)+' × '+esc(it.per)+'</td><td style="text-align:right"><b>'+((+it.cartons)*(+it.per))+' '+esc(punit(it.barcode))+'</b></td></tr>'}).join('')+'</table>',[{l:'ยืนยัน',c:'p',f:function(){btn._ok=true;setTimeout(function(){btn.click()},0)}},{l:'แก้ไข'}])}btn._ok=false;
  this.disabled=true;try{var j=await api('/api/lot/prepare',{type:op?'opening':'new',lpi:$('ltLpi').value.trim(),invoice:$('ltInv').value.trim(),file:fileUrl,user:who(),items:items.map(function(it){return{barcode:it.barcode,name:pname(it.barcode),lot:it.lot.trim(),mfg:it.mfg,exp:it.exp,cartons:it.cartons,per:it.per,mapKey:it.src&&ST.map[it.src]!==it.barcode?it.src:''}})});
   m.innerHTML='<div class="msg m-ok">สร้าง '+j.ids.length+' ลัง ('+j.ids[0]+(j.ids.length>1?' – '+j.ids[j.ids.length-1]:'')+') '+(op?'เข้าคลังแล้ว — พิมพ์ป้ายลังได้เลย':'รอตรวจรับ')+'</div>';var ids=j.ids;items=[];fileUrl='';$('ltPdf').value='';$('ltPdfMsg').innerHTML='';await load();
   if(op)modal('พิมพ์ป้ายลัง','<p>พิมพ์ป้ายลัง '+ids.length+' ใบตอนนี้เลยไหม?</p>',[{l:'พิมพ์',c:'p',f:function(){printLabels(ids)}},{l:'ภายหลัง'}])}catch(err){m.innerHTML='<div class="msg m-b">'+esc(err.message)+'</div>'}this.disabled=false};
@@ -898,12 +913,14 @@ $('ltWait').onclick=async function(e){var id=e.target.dataset.cancel;if(!id)retu
 
 // ── ตรวจรับ ───────────────────────────────
 $('ltChkAll').onchange=function(){document.querySelectorAll('.ltChk').forEach(function(c){c.checked=$('ltChkAll').checked})};
-async function receive(ok){var ids=[].map.call(document.querySelectorAll('.ltChk:checked'),function(c){return c.value}),m=$('ltRecvMsg');if(!ids.length)return m.innerHTML='<div class="msg m-b">ติ๊กเลือกลังก่อน</div>';
+async function receive(ok,confirmed){var ids=[].map.call(document.querySelectorAll('.ltChk:checked'),function(c){return c.value}),m=$('ltRecvMsg');if(!ids.length)return m.innerHTML='<div class="msg m-b">ติ๊กเลือกลังก่อน</div>';
  var lot={},miss=[];document.querySelectorAll('.ltLotIn').forEach(function(i){if(ids.indexOf(i.dataset.id)>=0){if(i.value.trim())lot[i.dataset.id]=i.value.trim();else miss.push(i.dataset.id)}});
  if(ok&&miss.length)return m.innerHTML='<div class="msg m-b">กรอก Lot จากฉลากลังให้ครบ: '+miss.join(', ')+'</div>';
  if(!ok&&!$('ltRecvNote').value.trim())return m.innerHTML='<div class="msg m-b">ใส่หมายเหตุว่าไม่ผ่านเพราะอะไร</div>';
+ if(ok&&!confirmed){var by={};ids.forEach(function(id){var c=ST.cartons.find(function(x){return x.id===id});if(!c)return;var k=c.name;by[k]=by[k]||{u:punit(c.barcode),q:0,n:0};by[k].q+=c.qty0;by[k].n++});
+  return modal('ยืนยันรับเข้า','<p>ระบบจะเพิ่มยอดลง <b>💸 Transaction ซื้อ</b> ตามนี้ (ไม่ต้องกรอกในเมนู "รับสินค้าเข้า" ซ้ำ)</p><table style="width:100%;font-size:13px"><tr><th style="text-align:left">สินค้า</th><th>ลัง</th><th style="text-align:right">เพิ่มสต็อก</th></tr>'+Object.keys(by).map(function(k){return'<tr><td>'+esc(k)+'</td><td style="text-align:center">'+by[k].n+'</td><td style="text-align:right"><b>+'+by[k].q+' '+esc(by[k].u)+'</b></td></tr>'}).join('')+'</table><p class="hint" style="margin-top:8px">ถ้าเป็นของที่รับเข้าสต็อกไปแล้วก่อนหน้านี้ ให้กดยกเลิก แล้วใช้ "ยอดยกมา" แทน</p>',[{l:'ยืนยันรับเข้า',c:'g',f:function(){setTimeout(function(){receive(true,true)},0)}},{l:'ยกเลิก'}])}
  try{var j=await api('/api/lot/receive',{ids:ids,ok:ok,lot:lot,note:$('ltRecvNote').value.trim(),user:who()});$('ltRecvNote').value='';await load();
-  if(ok){m.innerHTML='<div class="msg m-ok">รับเข้า '+j.count+' ลัง แล้ว — ติดป้ายลัง ปิดเทป และตัดสต็อกรวมให้แล้ว</div>';modal('พิมพ์ป้ายลัง','<p>พิมพ์ป้ายลัง '+ids.length+' ใบตอนนี้เลยไหม?</p>',[{l:'พิมพ์',c:'p',f:function(){printLabels(ids)}},{l:'ภายหลัง'}])}
+  if(ok){m.innerHTML='<div class="msg m-ok">รับเข้า '+j.count+' ลัง แล้ว — ติดป้ายลัง ปิดเทป — เพิ่มยอดลง Transaction ซื้อให้แล้ว</div>';modal('พิมพ์ป้ายลัง','<p>พิมพ์ป้ายลัง '+ids.length+' ใบตอนนี้เลยไหม?</p>',[{l:'พิมพ์',c:'p',f:function(){printLabels(ids)}},{l:'ภายหลัง'}])}
   else m.innerHTML='<div class="msg m-w">ย้าย '+j.count+' ลัง ไปมุมกักกันแล้ว (แจ้งกรรมการแล้ว)</div>'}catch(err){m.innerHTML='<div class="msg m-b">'+esc(err.message)+'</div>'}}
 $('ltRecvOk').onclick=function(){receive(true)};$('ltRecvNg').onclick=function(){receive(false)};
 
