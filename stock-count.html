@@ -881,7 +881,7 @@ var STEPS=[['prep','1 เตรียมรับเข้า'],['recv','2 ต�
 var FL={ids:[],type:'new',printed:{},done:false};try{FL=JSON.parse(localStorage.getItem('ltFlow'))||FL}catch(e){}FL.printed=FL.printed||{};
 function saveFL(){try{localStorage.setItem('ltFlow',JSON.stringify(FL))}catch(e){}}
 function batch(){return(ST.cartons||[]).filter(function(c){return FL.ids.indexOf(c.id)>=0})}
-function flow(){var C=ST.cartons||[];if(!FL.ids.length){var w=C.filter(function(c){return c.status==='รอรับ'}).map(function(c){return c.id});if(w.length){FL={ids:w,type:'new',printed:{},done:false};saveFL()}}
+function flow(){var C=ST.cartons||[];if(ST.today&&FL.ids.length&&!C.some(function(c){return FL.ids.indexOf(c.id)>=0&&c.status!=='ยกเลิก'})){FL={ids:[],type:'new',printed:{},done:false};saveFL()}if(!FL.ids.length){var w=C.filter(function(c){return c.status==='รอรับ'}).map(function(c){return c.id});if(w.length){FL={ids:w,type:'new',printed:{},done:false};saveFL()}}
  var b=batch(),s1=FL.ids.length>0,s2=s1&&(FL.type==='opening'||(b.length>0&&b.every(function(c){return c.status!=='รอรับ'}))),lbl=b.filter(function(c){return c.status==='ปิด'||c.status==='เปิด'}),
   s3=s2&&FL.done;return{s1:s1,s2:s2,s3:s3,b:b,lbl:lbl,allPrinted:lbl.length>0&&lbl.every(function(c){return FL.printed[c.id]})}}
 function canGo(t){var f=flow();if(t==='recv'&&!f.s1)return'ทำขั้นที่ 1 "เตรียมรับเข้า" ให้เสร็จก่อน';if(t==='recv'&&FL.type==='opening')return'รอบนี้เป็นยอดยกมา ไม่ต้องตรวจรับ — ไปขั้นที่ 3 ได้เลย';if(t==='label'&&!f.s2)return f.s1?'ทำขั้นที่ 2 "ตรวจรับ" ให้ครบทุกลังก่อน':'ทำขั้นที่ 1 "เตรียมรับเข้า" ให้เสร็จก่อน';return''}
