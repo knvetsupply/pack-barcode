@@ -1244,7 +1244,7 @@ async function lotLoad() {
     var j = await r.json();
     if (j.ok) { lotCartons = j.cartons || []; lotReady = true; }
   } catch(e) { addLog('warn', 'Lot', 'โหลดข้อมูล Lot ไม่ได้: ' + e.message); }
-  if (invoice) { renderAll(); invoice.items.forEach(lotCheck); }
+  if (invoice) { renderAll(); lotPlan(); invoice.items.forEach(lotCheck); }
 }
 function lotTracked(sku) { return lotCartons.some(function(c){ return lotEq(c.barcode, sku) && c.status !== 'ยกเลิก'; }); }
 function lotOpen(sku) {
@@ -1274,62 +1274,112 @@ function lotCheck(item) {
   if (!lotReady || !item || !lotTracked(item.sku)) return;
   if (lotAlloc(item).short > 0) { lotNeed = item.sku; lotShowNeed(); }
 }
+function lotLocTxt(c) { return c && c.loc ? ' · 📍 ' + lotEsc(c.loc) : ''; }
 function lotLine(item) {
-  if (!lotReady) return '';
-  if (!lotTracked(item.sku)) return lotOn() ? '<div style="font-size:12px;color:#c05621;margin-top:4px;">ยังไม่มีข้อมูล Lot ในระบบ</div>' : '';
+  if (!lotReady || !lotTracked(item.sku)) return '';
   var a = lotAlloc(item), op = lotOpen(item.sku);
-  var shown = a.lines.length ? a.lines : (op[0] ? [{ lot: op[0].lot, exp: op[0].exp }] : []);
-  if (!shown.length) return '<div style="font-size:12px;color:#dc2626;margin-top:4px;font-weight:600;">ยังไม่มีลังเปิด — ต้องสแกนป้ายลังเพื่อเปิด</div>';
-  return '<div style="font-size:13px;color:#2563eb;margin-top:4px;font-weight:600;">' + shown.map(function(l){ return 'Lot ' + lotEsc(l.lot) + ' · EXP ' + lotTh(l.exp) + (l.pieces && a.lines.length > 1 ? ' (' + l.pieces + ' ชิ้น)' : ''); }).join('<br>') + '</div>';
+  var shown = a.lines.length ? a.lines.map(function(l){ return Object.assign({}, l, { c: lotCartons.find(function(x){ return x.id === l.carton; }) }); }) : (op[0] ? [{ carton: op[0].id, lot: op[0].lot, exp: op[0].exp, c: op[0] }] : []);
+  if (!shown.length) return '<div style="font-size:12px;color:#dc2626;margin-top:4px;font-weight:600;">ยังไม่มีกล่องเปิด — ต้องสแกนป้ายกล่องเพื่อเปิด</div>';
+  return '<div style="font-size:13px;color:#2563eb;margin-top:4px;font-weight:600;">' + shown.map(function(l){ return 'หยิบจากกล่อง ' + lotEsc(l.carton) + lotLocTxt(l.c) + ' · Lot ' + lotEsc(l.lot) + ' · EXP ' + lotTh(l.exp) + (l.pieces && shown.length > 1 ? ' (' + l.pieces + ' ชิ้น)' : ''); }).join('<br>') + '</div>';
 }
-function lotShowNeed() {
-  var it = invoice && invoice.items.find(function(x){ return x.sku === lotNeed; }); if (!it) return;
-  var op = lotOpen(it.sku), cur = op[op.length-1], best = lotSealed(it.sku)[0];
+function lotBox(html, btns) {
   var m = document.getElementById('lotModal');
   if (!m) { m = document.createElement('div'); m.id = 'lotModal'; document.body.appendChild(m); }
   m.style.cssText = 'display:flex;position:fixed;inset:0;z-index:999998;background:rgba(0,0,0,0.75);align-items:center;justify-content:center;padding:16px;';
-  m.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:520px;width:100%;padding:24px;font-size:16px;line-height:1.6;">'
-    + '<div style="font-size:40px;text-align:center">📦</div>'
-    + '<div style="font-size:20px;font-weight:700;text-align:center;margin-bottom:10px;">ต้องเปิดลังใหม่: ' + lotEsc(it.name) + '</div>'
-    + (cur ? '<div>ลังเปิด <b>' + lotEsc(cur.id) + '</b> (Lot ' + lotEsc(cur.lot) + ') ยอดในระบบหมดแล้ว</div>' : '<div>สินค้านี้ยังไม่มีลังเปิด</div>')
-    + (best ? '<div style="margin-top:8px;padding:10px;background:#eff6ff;border-radius:8px;">นำลัง <b style="font-size:20px">' + lotEsc(best.id) + '</b><br>Lot ' + lotEsc(best.lot) + ' · EXP ' + lotTh(best.exp) + '<br>มาเปิด แล้ว <b>สแกนป้ายลัง</b></div>' : '<div style="margin-top:8px;color:#dc2626">ไม่มีลังปิดของสินค้านี้ในระบบ — แจ้งกรรมการ</div>')
-    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;justify-content:flex-end">'
-    + (cur ? '<button onclick="lotForceOld()" style="padding:10px 14px;border:1px solid #c05621;color:#c05621;background:#fff;border-radius:8px;font-size:14px;cursor:pointer">ลังเดิมยังมีของ (ยอดไม่ตรง)</button>' : '')
-    + '<button onclick="lotHide();document.getElementById(\'scanInput\').focus()" style="padding:10px 14px;border:1px solid #1a202c;background:#fff;border-radius:8px;font-size:14px;cursor:pointer">ปิดหน้าต่าง</button></div></div>';
-  beep('warn');
+  m.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:24px;font-size:17px;line-height:1.6;">' + html
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;justify-content:flex-end">' + btns.map(function(b){
+      return '<button onclick="' + b.f + '" style="padding:12px 16px;border-radius:10px;font-size:15px;cursor:pointer;font-weight:600;' + (b.p ? 'border:0;background:#1a3a8a;color:#fff' : b.w ? 'border:1px solid #c05621;color:#c05621;background:#fff' : 'border:1px solid #1a202c;background:#fff') + '">' + b.l + '</button>'; }).join('') + '</div></div>';
   setTimeout(function(){ document.getElementById('scanInput').focus(); }, 50);
+}
+function lotStep(n, html, tone) { return '<div style="display:flex;gap:12px;align-items:flex-start;margin-top:10px;padding:12px 14px;border-radius:12px;background:' + (tone === 'g' ? '#ecfdf3' : tone === 'r' ? '#fef2f2' : '#eff6ff') + '"><span style="flex:none;width:30px;height:30px;border-radius:50%;background:#1a3a8a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">' + n + '</span><div>' + html + '</div></div>'; }
+// แผนหยิบของทั้งบิล — คำนวณจากกล่องเปิด + กล่องปิดตามลำดับ EXP
+function lotPlanFor(item) {
+  var need = item.qty, steps = [], op = lotOpen(item.sku).filter(function(c){ return c.bal > 0; }), se = lotSealed(item.sku);
+  op.forEach(function(c){ if (need <= 0) return; var t = Math.min(need, c.bal); steps.push({ c: c, take: t, open: true }); need -= t; });
+  se.forEach(function(c){ if (need <= 0) return; var t = Math.min(need, c.bal); steps.push({ c: c, take: t, open: false }); need -= t; });
+  return { steps: steps, short: need };
+}
+function lotPlan() {
+  if (!invoice || !lotReady) return;
+  var its = invoice.items.filter(function(it){ return lotTracked(it.sku); });
+  if (!its.length) return;
+  var html = '<div style="font-size:20px;font-weight:700;margin-bottom:4px">📦 หยิบของตามนี้</div><div style="color:#555;font-size:15px">หยิบจากกล่องที่บอกเท่านั้น · ถ้าต้องแกะกล่องใหม่ ให้สแกนป้ายกล่องก่อน</div>';
+  its.forEach(function(it){
+    var pl = lotPlanFor(it), n = 0;
+    html += '<div style="margin-top:14px;font-weight:700">' + lotEsc(it.name) + ' · ' + it.qty + ' ' + lotEsc(it.unit || '') + '</div>';
+    pl.steps.forEach(function(st){
+      if (st.open) html += lotStep(++n, 'หยิบ <b style="font-size:20px">' + st.take + '</b> จากกล่อง <b style="font-size:20px">' + lotEsc(st.c.id) + '</b>' + lotLocTxt(st.c) + '<br><span style="font-size:14px;color:#555">กล่องที่เปิดอยู่ (สติกเกอร์เขียว) · Lot ' + lotEsc(st.c.lot) + '</span>', 'g');
+      else html += lotStep(++n, 'แกะกล่อง <b style="font-size:20px">' + lotEsc(st.c.id) + '</b>' + lotLocTxt(st.c) + ' → <b>สแกนป้ายกล่อง</b><br>แล้วหยิบ <b style="font-size:20px">' + st.take + '</b> · <span style="font-size:14px;color:#555">Lot ' + lotEsc(st.c.lot) + '</span>');
+    });
+    if (pl.short > 0) html += lotStep('!', '<b style="color:#dc2626">ของในระบบไม่พอ ขาด ' + pl.short + '</b> — กด "ไม่แน่ใจ / หากล่องไม่เจอ"', 'r');
+  });
+  lotBox(html, [{ l: 'ไม่แน่ใจ / หากล่องไม่เจอ', w: 1, f: 'lotUnsure()' }, { l: 'เข้าใจแล้ว เริ่มหยิบ', p: 1, f: 'lotHide()' }]);
+}
+function lotShowNeed() {
+  var it = invoice && invoice.items.find(function(x){ return x.sku === lotNeed; }); if (!it) return;
+  var op = lotOpen(it.sku), cur = op[op.length-1], best = lotSealed(it.sku)[0], left = it.qty - lotAlloc(it).lines.reduce(function(a,l){ return a + l.pieces; }, 0);
+  var html = '<div style="font-size:40px;text-align:center">📦</div><div style="font-size:21px;font-weight:700;text-align:center">ต้องแกะกล่องใหม่</div><div style="text-align:center;color:#555">' + lotEsc(it.name) + '</div>'
+    + (cur ? lotStep(1, 'กล่อง <b>' + lotEsc(cur.id) + '</b> หมดแล้ว (ตามระบบ)', 'g') : lotStep(1, 'สินค้านี้ยังไม่มีกล่องเปิด', 'g'))
+    + (best ? lotStep(2, 'ไปหยิบกล่อง <b style="font-size:22px">' + lotEsc(best.id) + '</b>' + lotLocTxt(best) + '<br><span style="font-size:14px;color:#555">สติกเกอร์ "ห้ามเปิด" · Lot ' + lotEsc(best.lot) + ' · EXP ' + lotTh(best.exp) + '</span>')
+      + lotStep(3, '<b>สแกนป้ายกล่อง ' + lotEsc(best.id) + '</b> เพื่อเปิด') + lotStep(4, 'หยิบต่ออีก <b style="font-size:22px">' + Math.max(0, left) + '</b>') : lotStep(2, '<b style="color:#dc2626">ไม่มีกล่องสำรองในระบบ</b> — กด "ไม่แน่ใจ"', 'r'));
+  var btns = [{ l: 'ไม่แน่ใจ / หากล่องไม่เจอ', w: 1, f: 'lotUnsure()' }];
+  if (cur) btns.push({ l: 'กล่องเดิมยังมีของ', w: 1, f: 'lotForceOld()' });
+  btns.push({ l: 'ปิดหน้าต่าง', f: "lotHide();document.getElementById('scanInput').focus()" });
+  lotBox(html, btns); beep('warn');
 }
 function lotHide() { var m = document.getElementById('lotModal'); if (m) m.style.display = 'none'; }
 function lotAlert(msg) { if (!lotOn()) return; fetch(cfg.workerUrl + '/api/lot/alert', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ user: currentEmployee || 'Pack Station', msg: msg }) }).catch(function(){}); }
+function lotUnsure() {
+  var it = invoice && lotNeed && invoice.items.find(function(x){ return x.sku === lotNeed; });
+  lotAlert('⚠️ Pack Station: คนแพ็คไม่แน่ใจ / หากล่องไม่เจอ · บิล ' + (invoice ? invoice.serial : '-') + (it ? ' · ' + it.name : '') + ' — พักบิลไว้ รอกรรมการ');
+  addLog('warn', invoice ? invoice.serial : '-', 'แจ้งกรรมการ: ไม่แน่ใจ / หากล่องไม่เจอ');
+  lotBox('<div style="font-size:40px;text-align:center">🙋</div><div style="font-size:21px;font-weight:700;text-align:center">แจ้งกรรมการแล้ว</div>' + lotStep(1, 'วางของที่หยิบแล้วไว้ข้างบิลนี้') + lotStep(2, '<b>ยังไม่ต้องปิดกล่องพัสดุ</b>') + lotStep(3, 'ทำบิลอื่นต่อได้ · กรรมการจะติดต่อกลับ'), [{ l: 'ตกลง', p: 1, f: 'lotHide()' }]);
+}
 function lotForceOld() {
   var it = invoice && invoice.items.find(function(x){ return x.sku === lotNeed; }); if (!it) return lotHide();
   var op = lotOpen(it.sku), cur = op[op.length-1];
   lotForce[it.sku] = true;
-  lotAlert('Pack Station: ' + it.name + ' ลัง ' + (cur ? cur.id + ' Lot ' + cur.lot : '-') + ' ยอดในระบบหมดแต่ยังมีของจริง (บิล ' + invoice.serial + ') — ต้องตรวจนับ');
-  addLog('warn', it.sku, 'ใช้ลังเดิมต่อ (ยอดไม่ตรง) — แจ้งกรรมการแล้ว');
+  lotAlert('Pack Station: ' + it.name + ' กล่อง ' + (cur ? cur.id + ' Lot ' + cur.lot : '-') + ' ยอดในระบบหมดแต่ยังมีของจริง (บิล ' + invoice.serial + ') — ต้องตรวจนับ');
+  addLog('warn', it.sku, 'ใช้กล่องเดิมต่อ (ยอดไม่ตรง) — แจ้งกรรมการแล้ว');
   lotNeed = null; lotHide(); renderAll(); checkDone();
 }
-async function lotScanCarton(code) {
-  if (!invoice) return;
-  if (!lotNeed) { toast('ตอนแพ็คไม่ต้องสแกนป้ายลัง — สแกนเฉพาะตอนเปิดลังใหม่', 'info', 'ℹ'); return; }
-  var it = invoice.items.find(function(x){ return x.sku === lotNeed; });
-  var c = lotCartons.find(function(x){ return x.id === code; });
-  if (!c) { toast('ไม่พบลัง ' + code + ' ในระบบ', 'bad', '✗'); beep('over'); return; }
-  if (!lotEq(c.barcode, it.sku)) { toast('ลัง ' + code + ' เป็น ' + c.name + ' ไม่ใช่ ' + it.name, 'bad', '✗'); beep('over'); lotAlert('Pack Station: สแกนลังผิดสินค้า ' + code + ' ขณะแพ็ค ' + it.name + ' บิล ' + invoice.serial); return; }
-  if (c.status === 'เปิด') { toast('ลังนี้เปิดอยู่แล้ว ยอดในระบบหมด — ถ้ายังมีของ กด "ลังเดิมยังมีของ"', 'warn', '⚠'); return; }
-  if (c.status !== 'ปิด') { toast('ลัง ' + code + ' สถานะ ' + c.status + ' ใช้ไม่ได้', 'bad', '✗'); return; }
+function lotWrong(title, html) { beep('over'); lotBox('<div style="font-size:44px;text-align:center">⛔</div><div style="font-size:22px;font-weight:700;text-align:center;color:#dc2626">' + title + '</div>' + html, [{ l: 'ไม่แน่ใจ / หากล่องไม่เจอ', w: 1, f: 'lotUnsure()' }, { l: 'ตกลง สแกนใหม่', p: 1, f: "lotHide()" }]); }
+async function lotDoOpen(code, early) {
+  var c = lotCartons.find(function(x){ return x.id === code; }); if (!c) return;
+  var it = invoice.items.find(function(x){ return lotEq(c.barcode, x.sku); });
+  var body = { id: code, user: currentEmployee || 'Pack Station' };
+  if (early) body.prevReason = 'Pack Station: ของในกล่องหมดก่อนยอดในระบบ (บิล ' + invoice.serial + ')'; else body.keepPrev = true;
   try {
-    var r = await fetch(cfg.workerUrl + '/api/lot/open', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: code, user: currentEmployee || 'Pack Station', keepPrev: true }) });
+    var r = await fetch(cfg.workerUrl + '/api/lot/open', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
     var j = await r.json();
-    if (j.fefo) { toast('ต้องเปิดลัง ' + j.best.id + ' (EXP ใกล้สุด) ก่อน', 'bad', '✗'); beep('over'); return; }
-    if (!j.ok) { toast(j.error || 'เปิดลังไม่ได้', 'bad', '✗'); return; }
+    if (j.fefo) { var b = lotCartons.find(function(x){ return x.id === j.best.id; }) || j.best; return lotWrong('ผิดกล่อง', lotStep(1, 'กล่องที่สแกน: <b>' + lotEsc(code) + '</b>', 'r') + lotStep(2, 'ต้องเป็นกล่อง <b style="font-size:22px">' + lotEsc(b.id) + '</b>' + lotLocTxt(b) + '<br><span style="font-size:14px;color:#555">Lot ' + lotEsc(b.lot) + ' · EXP ' + lotTh(b.exp) + '</span>') + lotStep(3, 'วางกล่อง ' + lotEsc(code) + ' กลับที่เดิม แล้วสแกนกล่อง ' + lotEsc(b.id))); }
+    if (!j.ok) { toast(j.error || 'เปิดกล่องไม่ได้', 'bad', '✗'); return; }
+    if (early) lotOpen(c.barcode).forEach(function(o){ o.bal = 0; o.status = 'หมด'; });
     c.status = 'เปิด'; c.opened = new Date().toISOString();
-    addLog('ok', code, 'เปิดลังใหม่ ' + it.name + ' Lot ' + c.lot);
-    toast('เปิดลัง ' + code + ' · Lot ' + c.lot, 'ok', '📦');
+    addLog('ok', code, 'เปิดกล่องใหม่ ' + (it ? it.name : c.name) + ' Lot ' + c.lot + (early ? ' (กล่องเดิมหมดก่อนยอด — แจ้งกรรมการแล้ว)' : ''));
+    toast('เปิดกล่อง ' + code + ' · Lot ' + c.lot, 'ok', '📦');
     lotNeed = null; lotHide(); renderAll();
     invoice.items.forEach(lotCheck);
     checkDone();
   } catch(e) { toast('เชื่อมต่อไม่ได้: ' + e.message, 'bad', '✗'); }
+}
+async function lotScanCarton(code) {
+  if (!invoice) return;
+  var c = lotCartons.find(function(x){ return x.id === code; });
+  if (!c) return lotWrong('ไม่พบกล่องนี้ในระบบ', lotStep(1, 'ป้ายกล่อง: <b>' + lotEsc(code) + '</b>', 'r') + lotStep(2, 'ตรวจว่าสแกนป้ายกล่องถูกใบ หรือกด "ไม่แน่ใจ"'));
+  var it = lotNeed ? invoice.items.find(function(x){ return x.sku === lotNeed; }) : invoice.items.find(function(x){ return lotEq(c.barcode, x.sku); });
+  if (!it || !lotEq(c.barcode, it.sku)) { lotAlert('Pack Station: สแกนกล่องผิดสินค้า ' + code + ' (' + c.name + ') บิล ' + invoice.serial); return lotWrong('กล่องนี้ไม่ใช่สินค้าในบิล', lotStep(1, 'กล่อง <b>' + lotEsc(code) + '</b> คือ ' + lotEsc(c.name), 'r') + (it ? lotStep(2, 'ต้องเป็นกล่องของ <b>' + lotEsc(it.name) + '</b>') : '')); }
+  if (c.status === 'เปิด') { toast('กล่องนี้เปิดอยู่แล้ว — หยิบจากกล่องนี้ได้เลย', 'info', 'ℹ'); return; }
+  if (c.status !== 'ปิด') return lotWrong('ใช้กล่องนี้ไม่ได้', lotStep(1, 'กล่อง <b>' + lotEsc(code) + '</b> สถานะ "' + lotEsc(c.status) + '"', 'r'));
+  if (lotNeed) return lotDoOpen(code, false);
+  // ยังไม่ถึงคิวเปิดกล่องใหม่ตามระบบ → อาจเป็นกรณีของหมดก่อนยอด
+  var op = lotOpen(it.sku), left = op.reduce(function(a,o){ return a + Math.max(0, o.bal); }, 0);
+  if (!op.length) return lotDoOpen(code, false);
+  lotBox('<div style="font-size:40px;text-align:center">❓</div><div style="font-size:21px;font-weight:700;text-align:center">กล่องเดิมหมดแล้วจริงใช่ไหม?</div>'
+    + lotStep(1, 'ในระบบ กล่อง <b>' + lotEsc(op[0].id) + '</b>' + lotLocTxt(op[0]) + ' ยังเหลือ <b style="font-size:22px">' + left + '</b>')
+    + lotStep(2, 'ถ้า<b>ไม่มีของเหลือในกล่องจริง</b> กด "ใช่ หมดแล้ว" — ระบบจะแจ้งกรรมการให้ตรวจ')
+    + lotStep(3, 'ถ้ายังมีของ ให้หยิบจากกล่อง ' + lotEsc(op[0].id) + ' ก่อน'),
+    [{ l: 'ไม่ใช่ กลับไปหยิบ ' + lotEsc(op[0].id), f: 'lotHide()' }, { l: 'ใช่ หมดแล้ว · เปิด ' + lotEsc(code), p: 1, f: "lotDoOpen('" + code + "',true)" }]);
 }
 async function lotSale(inv) {
   if (!lotOn() || !inv) return;
@@ -1337,12 +1387,14 @@ async function lotSale(inv) {
   inv.items.forEach(function(it) {
     var pcs = (scanned[it.sku]||0);
     if (!pcs) return;
-    if (lotReady && lotTracked(it.sku)) {
+    if (!lotReady) lines.push({ carton: '', pieces: pcs, barcode: it.sku, name: it.name }); // โหลด Lot ไม่ได้ — ให้ Worker ตัดสินว่าติดตาม Lot หรือไม่
+    else if (lotTracked(it.sku)) {
       var a = lotAlloc(it);
       a.lines.forEach(function(l){ lines.push({ carton: l.carton, pieces: l.pieces, barcode: it.sku, name: it.name }); });
       if (a.short > 0) lines.push({ carton: '', pieces: a.short, barcode: it.sku, name: it.name });
-    } else lines.push({ carton: '', pieces: pcs, barcode: it.sku, name: it.name });
+    }
   });
+  if (!lines.length) return;
   try {
     var r = await fetch(cfg.workerUrl + '/api/lot/sale', { method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({ bill: inv.serial, customer: inv.contactName, contact: inv.contact || '', channel: 'FlowAccount', user: currentEmployee || 'Pack Station', lines: lines }) });
